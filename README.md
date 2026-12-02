@@ -71,8 +71,11 @@ Then open `/wiki`. Or click around the [live demo](https://ruvelo.github.io/lara
 
 ## Requirements
 
-- PHP 8.3+
-- Laravel 12 or 13
+| Laravel | PHP | Tested in CI |
+|---|---|---|
+| 12 (12.4.1+; 12.41.1+ for the MCP server, which `laravel/mcp` requires) | 8.3, 8.4, 8.5 | yes, from 12.41.1 (CI installs `laravel/mcp`) |
+| 13 | 8.3, 8.4, 8.5 | yes |
+
 - Any database Laravel supports (tested on SQLite; plain SQL that also suits MySQL, MariaDB and Postgres)
 
 ## Who can edit
