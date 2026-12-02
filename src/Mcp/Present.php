@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ruvelo\Wiki\Mcp;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Ruvelo\Wiki\Models\Page;
@@ -18,13 +19,14 @@ use Ruvelo\Wiki\Models\Revision;
 final class Present
 {
     /**
-     * @return array{title: string, slug: string, url: string|null, uri: string, updated_at: string}
+     * @return array{title: string, slug: string, space: string|null, url: string|null, uri: string, updated_at: string}
      */
     public static function summary(Page $page): array
     {
         return [
             'title' => $page->title,
             'slug' => $page->slug,
+            'space' => $page->space?->slug,
             'url' => self::url($page->slug),
             'uri' => self::uri($page->slug),
             'updated_at' => $page->updated_at->toIso8601String(),
@@ -32,12 +34,15 @@ final class Present
     }
 
     /**
+     * Links and backlinks only name pages the user may view; a link to a
+     * hidden page looks like a link to a page that doesn't exist.
+     *
      * @return array<string, mixed>
      */
-    public static function page(Page $page): array
+    public static function page(Page $page, ?Authenticatable $user = null): array
     {
         $outgoing = $page->outgoingLinks();
-        $existing = Page::query()->whereIn('slug', $outgoing)->pluck('title', 'slug');
+        $existing = Page::query()->visibleTo($user)->whereIn('slug', $outgoing)->pluck('title', 'slug');
 
         return self::summary($page) + [
             'revision' => $page->currentRevisionId(),
@@ -47,7 +52,7 @@ final class Present
                 'title' => $existing[$slug] ?? null,
                 'exists' => isset($existing[$slug]),
             ], $outgoing),
-            'backlinks' => $page->backlinks()->orderBy('title')->get(['title', 'slug'])
+            'backlinks' => $page->backlinks()->visibleTo($user)->orderBy('title')->get(['title', 'slug'])
                 ->map(fn (Page $from): array => ['title' => $from->title, 'slug' => $from->slug])
                 ->all(),
         ];

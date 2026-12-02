@@ -39,7 +39,7 @@ class SearchPages extends Tool
         ]);
 
         $query = trim($data['query']);
-        $pages = Wiki::search($query)->limit($data['limit'] ?? 10)->get();
+        $pages = Wiki::search($query)->visibleTo($request->user())->limit($data['limit'] ?? 10)->get();
 
         return Response::structured([
             'query' => $query,

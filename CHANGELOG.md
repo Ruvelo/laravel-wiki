@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Spaces and permissions.** Pages live in spaces that are `public`, `members` (signed-in users) or `private`. A page can be made stricter than its space. Users and roles can be given `view`, `edit` or `admin` on a space or a page. Roles come from a `wikiRoles()` method on the user model, else spatie/laravel-permission when it is installed; wiki-wide admins pass the new `wiki-admin` gate; `wiki.permissions.resolver` takes your own `PermissionResolver`.
+- Access is enforced everywhere: pages (a hidden page answers 404), page lists, the menu, search, recent changes, history, revisions, backlinks, `[[links]]` (a link to a hidden page looks like a link to a missing page, so its title doesn't leak), the JSON API, the MCP tools and resource, and Ask the wiki.
+- Space menu in the header, space pages (`/wiki/_/spaces`), a space picker in the editor, and *Access* screens for space and page admins.
+- Commands: `wiki:space` (list, show, create, update, delete), `wiki:grant` (give or revoke), `wiki:move` (move pages, set page visibility). `wiki:export --as=<user>` exports only what that user may read, `--space` one space; exports record each page's space and `wiki:import` honours it (or `--space`).
+- PHP API: `Wiki::can()`, `Wiki::grant()`, `Wiki::revoke()`, `Wiki::findFor()`, the `Page::visibleTo($user)` and `inSpace()` scopes, and a `space` argument on `Wiki::create()` and `Wiki::write()`. Gates `wiki.view`, `wiki.edit` and `wiki.admin` for `@can` and policies.
+- **Ask the wiki.** A question answered from the pages the asker may read, with numbered citations to them: at `/wiki/_/ask`, `POST /api/wiki/ask`, the `ask_wiki` MCP tool and `Wiki::ask()`. Retrieval uses the wiki's search, plus optional embeddings (any OpenAI-compatible `/embeddings` API; `wiki:embed` indexes existing pages). Answers come from Claude (`claude-opus-5-5` by default, through `anthropic-ai/sdk` when installed, else plain HTTP) or any OpenAI-compatible chat API, or your own `LanguageModel`. Off until `WIKI_AI_KEY` is set; signed-in users only unless `wiki.ai.allow_guests`.
+- Config: `spaces.*`, `permissions.resolver`, `ai.*`.
+- `space` in the JSON API's and MCP tools' page data; `space` filters on `GET /api/wiki/pages` and `list_pages`, and a `space` argument on `POST /api/wiki/pages` and `write_page`.
+
+### Changed
+
+- A new, additive migration: `{prefix}spaces`, `{prefix}grants` and `{prefix}chunks` tables and `space_id` and `visibility` columns on pages. Existing pages go into the default public space, *General*, so an upgraded wiki behaves as before. If you publish the migrations, publish again.
+- Editing checks the page as well as the `wiki-edit` gate: in a private space only people given `edit` can edit, and an `edit` grant lets someone edit even if the gate would refuse.
+
 ### Fixed
 
 - Search snippets no longer break escaped characters: searching "amp" highlighted the inside of `&amp;` and showed it as text.

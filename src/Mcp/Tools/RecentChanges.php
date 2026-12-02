@@ -11,6 +11,7 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Ruvelo\Wiki\Mcp\Present;
+use Ruvelo\Wiki\Models\Page;
 use Ruvelo\Wiki\Models\Revision;
 use Ruvelo\Wiki\Wiki;
 
@@ -39,13 +40,14 @@ class RecentChanges extends Tool
         ]);
 
         $query = Revision::query()
+            ->whereIn('page_id', Page::query()->visibleTo($request->user())->select('id'))
             ->with(['page:id,title,slug', 'author'])
             ->select(['id', 'page_id', 'title', 'summary', 'user_id', 'created_at'])
             ->orderByDesc('id')
             ->limit($data['limit'] ?? 20);
 
         if (isset($data['page'])) {
-            $page = Wiki::find($data['page']);
+            $page = Wiki::findFor($data['page'], $request->user());
 
             if ($page === null) {
                 return Response::error("There is no page called “{$data['page']}”.");

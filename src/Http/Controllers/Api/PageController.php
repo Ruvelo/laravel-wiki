@@ -9,22 +9,31 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
+use Ruvelo\Wiki\Access\Access;
 use Ruvelo\Wiki\Exceptions\EditConflict;
 use Ruvelo\Wiki\Exceptions\InvalidTitle;
 use Ruvelo\Wiki\Exceptions\PageAlreadyExists;
+use Ruvelo\Wiki\Http\Controllers\Concerns\ChecksAccess;
 use Ruvelo\Wiki\Http\Resources\PageResource;
 use Ruvelo\Wiki\Models\Page;
+use Ruvelo\Wiki\Models\Space;
 
 class PageController extends Controller
 {
+    use ChecksAccess;
+
     /**
-     * GET /pages?q=deploy
+     * GET /pages?q=deploy&space=handbook
      */
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = trim((string) $request->query('q', ''));
+        $space = trim((string) $request->query('space', ''));
 
         $pages = Page::query()
+            ->visibleTo($request->user())
+            ->with('space:id,slug')
+            ->when($space !== '', fn ($pages) => $pages->whereIn('space_id', Space::query()->where('slug', $space)->select('id')))
             ->when($query !== '', fn ($pages) => $pages->matching($query), fn ($pages) => $pages->orderBy('title'))
             ->paginate(min($request->integer('per_page', config('wiki.per_page', 50)), 100))
             ->withQueryString();
@@ -37,11 +46,13 @@ class PageController extends Controller
      */
     public function show(Page $page): PageResource
     {
+        $this->authorizeWiki('view', $page);
+
         return (new PageResource($page))->full();
     }
 
     /**
-     * POST /pages {title, body?, summary?}
+     * POST /pages {title, body?, summary?, space?}
      */
     public function store(Request $request): JsonResponse
     {
@@ -49,10 +60,16 @@ class PageController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'body' => ['nullable', 'string'],
             'summary' => ['nullable', 'string', 'max:255'],
+            'space' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $space = isset($data['space']) ? Space::query()->where('slug', $data['space'])->first() : Space::default();
+        if ($space === null || ! app(Access::class)->can($request->user(), 'edit', $space)) {
+            return $this->error('You can’t add pages to that space.', 422, ['space' => ['You can’t add pages to that space.']]);
+        }
+
         try {
-            $page = Page::draft(trim($data['title']));
+            $page = Page::draft(trim($data['title']), $space);
         } catch (InvalidTitle $e) {
             return $this->error($e->getMessage(), 422, ['title' => [$e->getMessage()]]);
         } catch (PageAlreadyExists $e) {
@@ -72,6 +89,7 @@ class PageController extends Controller
      */
     public function update(Request $request, Page $page): PageResource|JsonResponse
     {
+        $this->authorizeWiki('edit', $page);
         $data = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'body' => ['sometimes', 'nullable', 'string'],
@@ -98,6 +116,7 @@ class PageController extends Controller
      */
     public function destroy(Page $page): Response
     {
+        $this->authorizeWiki('edit', $page);
         $page->delete();
 
         return response()->noContent();

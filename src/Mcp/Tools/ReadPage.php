@@ -33,12 +33,12 @@ class ReadPage extends Tool
     {
         $data = $request->validate(['page' => ['required', 'string', 'max:255']]);
 
-        $page = Wiki::find($data['page']);
+        $page = Wiki::findFor($data['page'], $request->user());
 
         if ($page === null) {
             return Response::error("There is no page called “{$data['page']}”. Use search_pages to find it.");
         }
 
-        return Response::structured(Present::page($page));
+        return Response::structured(Present::page($page, $request->user()));
     }
 }

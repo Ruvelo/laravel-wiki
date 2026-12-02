@@ -11,4 +11,19 @@ class User extends Authenticatable
     protected $table = 'users';
 
     protected $guarded = [];
+
+    /**
+     * Roles for the wiki's default permission resolver; not stored.
+     *
+     * @var list<string>
+     */
+    public array $roles = [];
+
+    /**
+     * @return list<string>
+     */
+    public function wikiRoles(): array
+    {
+        return $this->roles;
+    }
 }

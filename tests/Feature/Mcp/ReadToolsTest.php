@@ -40,6 +40,7 @@ class ReadToolsTest extends McpTestCase
                 ->has('results.0', fn (AssertableJson $result) => $result
                     ->where('title', 'Refunds')
                     ->where('slug', 'refunds')
+                    ->where('space', 'general')
                     ->where('url', route('wiki.show', 'refunds'))
                     ->where('uri', 'wiki://pages/refunds')
                     ->where('snippet', 'Customers get a refund within 30 days.')
@@ -73,6 +74,7 @@ class ReadToolsTest extends McpTestCase
                 ->assertStructuredContent([
                     'title' => 'Deploy guide',
                     'slug' => 'deploy-guide',
+                    'space' => 'general',
                     'url' => route('wiki.show', 'deploy-guide'),
                     'uri' => 'wiki://pages/deploy-guide',
                     'updated_at' => $page->updated_at->toIso8601String(),

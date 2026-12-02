@@ -1,6 +1,6 @@
 {
     "name": "ruvelo/laravel-wiki",
-    "description": "A drop-in wiki for Laravel: Markdown pages, [[wiki links]], backlinks, full revision history with diffs, and search.",
+    "description": "A drop-in wiki for Laravel: Markdown pages, [[wiki links]], backlinks, full revision history with diffs, search, private spaces with page permissions, and AI answers with citations.",
     "keywords": [
         "laravel",
         "wiki",
@@ -26,6 +26,7 @@
         "league/commonmark": "^2.6"
     },
     "require-dev": {
+        "anthropic-ai/sdk": "^1.16",
         "larastan/larastan": "^3.13",
         "laravel/mcp": "^1.0",
         "laravel/pint": "^1.32",
@@ -33,7 +34,8 @@
         "phpunit/phpunit": "^11.5|^12.0"
     },
     "suggest": {
-        "laravel/mcp": "Lets AI agents search, read and edit the wiki over MCP (^1.0)"
+        "laravel/mcp": "Lets AI agents search, read and edit the wiki over MCP (^1.0)",
+        "anthropic-ai/sdk": "Answers \"Ask the wiki\" questions with Claude through Anthropic's official SDK (^1.16); without it the wiki calls the API over plain HTTP"
     },
     "conflict": {
         "laravel/mcp": "<1.0"
@@ -69,7 +71,10 @@
         "demo": "php demo/build.php build/site && cp -r art build/site/art && echo 'Serve it: php -S 127.0.0.1:8000 -t build, then open /site/'"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
     },
     "minimum-stability": "stable",
     "prefer-stable": true,

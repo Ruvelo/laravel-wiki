@@ -19,23 +19,37 @@ use Ruvelo\Wiki\Wiki;
  * Markdown to HTML. Raw HTML in the source is escaped and javascript:-style
  * links are dropped, so any editor's text is safe to display.
  *
- * The CommonMark pipeline is built once and reused; each render only runs
- * one query, to learn which linked pages exist.
+ * The CommonMark pipeline is built once and reused; each render runs two
+ * queries, to learn which linked pages exist and which the reader may see.
+ * A link to a page the reader may not see renders like a link to a page
+ * that doesn't exist (minus the "create" link), so it leaks no title.
  */
 class Renderer
 {
     private ?MarkdownConverter $converter = null;
 
-    /** @var array<string, true> */
+    /**
+     * Linked slugs that exist: true if the reader may view the page, false
+     * if it exists but is hidden from them.
+     *
+     * @var array<string, bool>
+     */
     private array $existing = [];
 
     public function render(string $markdown): string
     {
         $slugs = WikiLinks::targets($markdown);
 
-        $this->existing = $slugs === []
-            ? []
-            : array_fill_keys(Page::query()->whereIn('slug', $slugs)->pluck('slug')->all(), true);
+        if ($slugs === []) {
+            $this->existing = [];
+        } else {
+            $all = Page::query()->whereIn('slug', $slugs)->pluck('slug')->all();
+            $visible = Page::query()->visibleTo(auth()->user())->whereIn('slug', $slugs)->pluck('slug')->all();
+            $this->existing = array_fill_keys($all, false);
+            foreach ($visible as $slug) {
+                $this->existing[$slug] = true;
+            }
+        }
 
         return (string) $this->converter()->convert($markdown);
     }
@@ -81,7 +95,10 @@ class Renderer
             $environment->addExtension($extension);
         }
 
-        $environment->addInlineParser(new WikiLinkParser(fn (string $slug): bool => isset($this->existing[$slug])), 100);
+        $environment->addInlineParser(new WikiLinkParser(
+            fn (string $slug): bool => $this->existing[$slug] ?? false,
+            fn (string $slug): bool => ($this->existing[$slug] ?? null) === false,
+        ), 100);
 
         foreach (Wiki::markdownExtenders() as $extend) {
             $extend($environment);

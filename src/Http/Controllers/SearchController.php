@@ -21,12 +21,13 @@ class SearchController extends Controller
         }
 
         // An exact title match goes straight to the page, like a wiki "Go".
-        $exact = Page::query()->where('slug', Page::slugFor($query))->first();
+        $exact = Page::query()->visibleTo($request->user())->where('slug', Page::slugFor($query))->first();
         if ($exact !== null && ! $request->boolean('all')) {
             return redirect()->route('wiki.show', $exact);
         }
 
         $pages = Page::query()
+            ->visibleTo($request->user())
             ->matching($query)
             ->paginate(config('wiki.per_page', 50))
             ->withQueryString();

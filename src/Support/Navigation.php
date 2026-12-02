@@ -31,7 +31,7 @@ final class Navigation
     public static function sidebar(?string $currentSlug = null): string
     {
         $slug = self::sidebarSlug();
-        $page = $slug === null ? null : Page::query()->where('slug', $slug)->first();
+        $page = $slug === null ? null : Page::query()->visibleTo(auth()->user())->where('slug', $slug)->first();
 
         $html = $page !== null && trim($page->body) !== '' ? $page->html() : self::automatic();
 
@@ -63,6 +63,7 @@ final class Navigation
     private static function automatic(): string
     {
         $pages = Page::query()
+            ->visibleTo(auth()->user())
             ->when(self::sidebarSlug(), fn ($query, string $slug) => $query->where('slug', '!=', $slug))
             ->orderBy('title')
             ->limit(self::AUTO_LIMIT + 1)
