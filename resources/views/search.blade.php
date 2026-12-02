@@ -22,7 +22,8 @@
                     <a href="{{ route('wiki.show', $page) }}">{{ $page->title }}</a>
                     <small>edited {{ $page->updated_at->diffForHumans() }}</small>
                     @if ($snippet = \Illuminate\Support\Str::excerpt($page->plainText(), $query, ['radius' => 90]))
-                        <span class="wiki-snippet">{!! preg_replace('/'.preg_quote(e($query), '/').'/iu', '<mark>$0</mark>', e($snippet)) !!}</span>
+                        {{-- Split on the raw query, then escape each piece: highlighting after escaping would mark text inside entities ("&amp;" for "amp"). --}}
+                        <span class="wiki-snippet">{!! collect(preg_split('/('.preg_quote($query, '/').')/iu', $snippet, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$snippet])->map(fn (string $part, int $i): string => $i % 2 === 1 ? '<mark>'.e($part).'</mark>' : e($part))->implode('') !!}</span>
                     @endif
                 </li>
             @endforeach

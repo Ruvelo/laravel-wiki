@@ -213,6 +213,15 @@ class WikiTest extends TestCase
             ->assertDontSee('[[Ops');
     }
 
+    public function test_search_highlighting_never_lands_inside_an_escaped_character(): void
+    {
+        $this->page('Fish and chips', 'An example: fish & chips, a sample <b>dish</b>.');
+
+        $this->get('/wiki/_/search?q=amp&all=1')
+            ->assertSee('ex<mark>amp</mark>le: fish &amp; chips, a s<mark>amp</mark>le &lt;b&gt;dish&lt;/b&gt;.', false)
+            ->assertDontSee('&<mark>amp</mark>;', false);
+    }
+
     public function test_history_diff_and_restore(): void
     {
         $page = $this->page('Home', "line one\nline two");

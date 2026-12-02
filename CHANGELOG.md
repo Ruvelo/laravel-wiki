@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Search snippets no longer break escaped characters: searching "amp" highlighted the inside of `&amp;` and showed it as text.
+
+### Changed
+
+- CI tests PHP 8.5 too, and runs weekly; Dependabot opens one grouped pull request per ecosystem a month.
+
 ## [1.2.0] - 2026-10-08
 
 ### Added
