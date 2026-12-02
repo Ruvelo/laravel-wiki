@@ -18,16 +18,25 @@
         <div class="wiki-head">
             <h1>{{ $page->title }}</h1>
             <div class="wiki-actions">
-                @if ($canEdit)
+                @if ($canEditPage)
                     <a href="{{ route('wiki.edit', $page) }}">Edit</a>
                 @endif
                 <a href="{{ route('wiki.history', $page) }}">History</a>
+                @if ($canAdminPage)
+                    <a href="{{ route('wiki.access.page', $page) }}">Access</a>
+                @endif
             </div>
         </div>
 
         <p class="wiki-meta">
             @if ($author)
                 <span class="wiki-avatar" aria-hidden="true">{{ collect(explode(' ', $author))->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('') }}</span>
+            @endif
+            @if ($space && \Ruvelo\Wiki\Models\Space::query()->count() > 1)
+                <a class="wiki-space-tag" href="{{ route('wiki.spaces.show', $space) }}">{{ $space->name }}</a>
+            @endif
+            @if (($visibility = app(\Ruvelo\Wiki\Access\Access::class)->effectiveVisibility($space ?? \Ruvelo\Wiki\Models\Space::default(), $page)) !== 'public')
+                <span class="wiki-badge" title="{{ $visibility === 'members' ? 'Only signed-in users can see this page' : 'Only people given access can see this page' }}">{{ $visibility === 'members' ? 'Members only' : 'Private' }}</span>
             @endif
             <span>Last edited <time datetime="{{ $page->updated_at->toIso8601String() }}">{{ $page->updated_at->diffForHumans() }}</time>@if ($author) by <strong>{{ $author }}</strong>@endif</span>
         </p>

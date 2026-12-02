@@ -28,6 +28,19 @@
             @endif
             @error('title') <p class="wiki-error">{{ $message }}</p> @enderror
 
+            @if (isset($spaces) && ($spaces->count() > 1 || ($page && $spaces->isNotEmpty() && ! $spaces->contains('slug', $space))))
+                <label for="wiki-space">Space</label>
+                <select id="wiki-space" name="space">
+                    @if ($page && ! $spaces->contains('slug', $space))
+                        <option value="{{ $space }}" selected>{{ $page->space?->name }}</option>
+                    @endif
+                    @foreach ($spaces as $option)
+                        <option value="{{ $option->slug }}" @selected(old('space', $space ?: \Ruvelo\Wiki\Models\Space::default()->slug) === $option->slug)>{{ $option->name }}{{ $option->visibility === 'public' ? '' : ' ('.$option->visibility.')' }}</option>
+                    @endforeach
+                </select>
+                @error('space') <p class="wiki-error">{{ $message }}</p> @enderror
+            @endif
+
             <label for="wiki-body">Content</label>
             <textarea id="wiki-body" name="body" spellcheck="true" @if($page) autofocus @endif>{{ old('body', $body) }}</textarea>
             @error('body') <p class="wiki-error">{{ $message }}</p> @enderror

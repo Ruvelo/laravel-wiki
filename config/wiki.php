@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Ruvelo\Wiki\Access\DefaultPermissionResolver;
+
 return [
 
     /*
@@ -86,6 +88,95 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Spaces and permissions
+    |--------------------------------------------------------------------------
+    |
+    | Pages live in spaces. A space is public (everyone, guests included),
+    | members (signed-in users) or private (only users and roles granted
+    | access). Pages can be made stricter than their space, and users or roles
+    | can be granted view, edit or admin on a space or a page.
+    |
+    | `default` is the slug of the space new pages go to, created on first
+    | use; upgraded wikis put every existing page there, public as before.
+    |
+    | `resolver` tells the wiki who is an admin (the `wiki-admin` gate by
+    | default) and which roles a user has (a `wikiRoles()` method on your
+    | user model, else spatie/laravel-permission's roles if installed).
+    |
+    */
+
+    'spaces' => [
+        'default' => 'general',
+        'default_name' => 'General',
+    ],
+
+    'permissions' => [
+        'resolver' => DefaultPermissionResolver::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ask the wiki (AI search)
+    |--------------------------------------------------------------------------
+    |
+    | Answers questions from the pages the asking user may view, citing them.
+    | Off until `api_key` is set; `enabled` turns it off even then.
+    |
+    | `provider`: "anthropic" (Claude, the default), "openai" (any
+    | OpenAI-compatible chat completions API: OpenAI, a local Ollama or vLLM
+    | server...), or the class name of your own Ruvelo\Wiki\Ai\Contracts\
+    | LanguageModel. `model` defaults to claude-opus-5-5 for Anthropic and
+    | must be set for OpenAI-compatible servers. `base_url` overrides the
+    | provider's address (for "openai", include the /v1).
+    |
+    | Retrieval uses the wiki's search to pick at most `max_pages` pages and
+    | `max_chunks` passages from them, within `max_context_chars`. With
+    | `embeddings.enabled`, passages are also found by meaning; run
+    | `php artisan wiki:embed` once to index existing pages.
+    |
+    */
+
+    'ai' => [
+        'enabled' => (bool) env('WIKI_AI', true),
+        'provider' => env('WIKI_AI_PROVIDER', 'anthropic'),
+        'api_key' => env('WIKI_AI_KEY'),
+        // Anthropic only: "api_key" (sent as x-api-key), or "oauth" if
+        // api_key holds an OAuth access token (sent as a Bearer token).
+        'token_type' => env('WIKI_AI_TOKEN_TYPE', 'api_key'),
+        'model' => env('WIKI_AI_MODEL'),
+        'base_url' => env('WIKI_AI_URL'),
+        'max_tokens' => 16000,
+        'timeout' => 120,
+
+        // Anthropic only. Effort: low, medium, high, xhigh or max (null: the
+        // model's default). Fallbacks: retry on Anthropic's default
+        // substitute model if the requested one declines.
+        'effort' => env('WIKI_AI_EFFORT', 'medium'),
+        'fallbacks' => true,
+
+        'max_pages' => 5,
+        'max_chunks' => 8,
+        'chunk_chars' => 1500,
+        'max_context_chars' => 24000,
+
+        // Who may ask: guests cost you API calls too.
+        'allow_guests' => false,
+        'middleware' => ['throttle:20,1'],
+
+        'embeddings' => [
+            'enabled' => (bool) env('WIKI_AI_EMBEDDINGS', false),
+            // "openai" (OpenAI, Voyage, Ollama and other compatible
+            // /embeddings APIs) or the class name of your own
+            // Ruvelo\Wiki\Ai\Contracts\Embedder.
+            'provider' => env('WIKI_AI_EMBEDDINGS_PROVIDER', 'openai'),
+            'api_key' => env('WIKI_AI_EMBEDDINGS_KEY'),
+            'model' => env('WIKI_AI_EMBEDDINGS_MODEL'),
+            'base_url' => env('WIKI_AI_EMBEDDINGS_URL', 'https://api.openai.com/v1'),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Markdown
     |--------------------------------------------------------------------------
     |
@@ -131,8 +222,8 @@ return [
     | Storage
     |--------------------------------------------------------------------------
     |
-    | The wiki creates three tables: {prefix}pages, {prefix}revisions and
-    | {prefix}links. Set `run_migrations` to false if you publish the
+    | The wiki creates its tables with this prefix: pages, revisions, links,
+    | spaces, grants and chunks. Set `run_migrations` to false if you publish the
     | migration and run it yourself.
     |
     */

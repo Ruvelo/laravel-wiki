@@ -8,9 +8,11 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Ruvelo\Wiki\Access\Access;
 use Ruvelo\Wiki\Database\Factories\PageFactory;
 use Ruvelo\Wiki\Events\PageDeleted;
 use Ruvelo\Wiki\Events\PageSaved;
@@ -23,27 +25,37 @@ use Ruvelo\Wiki\Support\WikiLinks;
 
 /**
  * @property int $id
+ * @property int|null $space_id
+ * @property string|null $visibility
  * @property string $title
  * @property string $slug
  * @property string $body
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read Space|null $space
  */
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
     use HasFactory;
 
-    protected $fillable = ['title', 'slug', 'body'];
+    protected $fillable = ['title', 'slug', 'body', 'space_id', 'visibility'];
 
     protected $attributes = ['body' => ''];
 
     protected static function booted(): void
     {
+        // Every page lives in a space; the default one unless told otherwise.
+        static::creating(function (Page $page): void {
+            $page->space_id ??= Space::default()->id;
+        });
+
         // Don't rely on the database cascading: SQLite only does so with
         // foreign keys switched on.
         static::deleting(function (Page $page): void {
             $page->revisions()->delete();
+            Grant::query()->where('subject_type', Grant::PAGE)->where('subject_id', $page->id)->delete();
+            $page->getConnection()->table(config('wiki.table_prefix', 'wiki_').'chunks')->where('page_id', $page->id)->delete();
             $page->getConnection()->table(static::linksTable())->where('page_id', $page->id)->delete();
         });
 
@@ -85,7 +97,7 @@ class Page extends Model
      * @throws InvalidTitle
      * @throws PageAlreadyExists
      */
-    public static function draft(string $title): self
+    public static function draft(string $title, ?Space $space = null): self
     {
         $slug = static::slugFor($title);
 
@@ -98,7 +110,35 @@ class Page extends Model
             throw new PageAlreadyExists($existing);
         }
 
-        return new self(['title' => $title, 'slug' => $slug]);
+        return new self(['title' => $title, 'slug' => $slug, 'space_id' => $space?->id]);
+    }
+
+    /**
+     * @return BelongsTo<Space, $this>
+     */
+    public function space(): BelongsTo
+    {
+        return $this->belongsTo(Space::class);
+    }
+
+    /**
+     * Pages the user may view. Guests are null.
+     *
+     *     Page::query()->visibleTo($request->user())->matching('deploy')->get();
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeVisibleTo(Builder $query, ?Authenticatable $user): void
+    {
+        app(Access::class)->constrainPages($query, $user);
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     */
+    public function scopeInSpace(Builder $query, Space|int $space): void
+    {
+        $query->where($query->qualifyColumn('space_id'), $space instanceof Space ? $space->id : $space);
     }
 
     /**
@@ -119,7 +159,8 @@ class Page extends Model
     }
 
     /**
-     * Pages whose body links to this one.
+     * Pages whose body links to this one. Unfiltered: chain
+     * ->visibleTo($user) before showing them to someone.
      *
      * @return Builder<static>
      */

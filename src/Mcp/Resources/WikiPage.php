@@ -35,7 +35,7 @@ class WikiPage extends Resource implements Completable, HasUriTemplate
     public function handle(Request $request): Response
     {
         $slug = rawurldecode((string) $request->get('slug', ''));
-        $page = Page::query()->where('slug', $slug)->first();
+        $page = Page::query()->visibleTo($request->user())->where('slug', $slug)->first();
 
         if ($page === null) {
             return Response::error("There is no page with the slug “{$slug}”.");
@@ -59,6 +59,7 @@ class WikiPage extends Resource implements Completable, HasUriTemplate
 
         /** @var list<string> $slugs */
         $slugs = Page::query()
+            ->visibleTo(auth()->user())
             ->whereRaw("slug like ? escape '!'", [$term])
             ->orderBy('slug')
             ->limit(100)

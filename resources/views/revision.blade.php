@@ -16,7 +16,7 @@
         @if ($isCurrent) · <strong>current version</strong> @endif
     </p>
 
-    @if ($canEdit && ! $isCurrent)
+    @if ($canEditPage && ! $isCurrent)
         <form method="post" action="{{ route('wiki.restore', [$page, $revision]) }}">
             @csrf
             <button type="submit">Restore this version</button>

@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Ruvelo\Wiki\Models\Page;
+use Ruvelo\Wiki\Models\Space;
 use Ruvelo\Wiki\Support\FrontMatter;
 use Ruvelo\Wiki\Wiki;
 use SplFileInfo;
@@ -23,6 +24,7 @@ final class ImportCommand extends Command
     protected $signature = 'wiki:import
         {path : A folder of .md files, searched recursively}
         {--user= : ID of the user to credit the revisions to}
+        {--space= : Space for new pages (else the space in each file front matter, else the default)}
         {--dry-run : Show what would change without saving}';
 
     protected $description = 'Import a folder of Markdown files into the wiki';
@@ -47,11 +49,21 @@ final class ImportCommand extends Command
             return self::FAILURE;
         }
 
+        $defaultSpace = null;
+        if (is_string($this->option('space'))) {
+            $defaultSpace = Space::findByReference($this->option('space'));
+            if ($defaultSpace === null) {
+                $this->components->error("There is no space “{$this->option('space')}”.");
+
+                return self::FAILURE;
+            }
+        }
+
         $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0];
 
         foreach ($this->files($root) as $file) {
             $relative = ltrim(Str::after($file->getPathname(), $root), '/');
-            [$title, $body] = $this->parse($file);
+            [$title, $body, $spaceSlug] = $this->parse($file);
 
             if (Page::slugFor($title) === '') {
                 $counts['skipped']++;
@@ -69,7 +81,8 @@ final class ImportCommand extends Command
             $counts[$status]++;
 
             if ($status !== 'unchanged' && ! $this->option('dry-run')) {
-                Wiki::write($title, $body, "Imported from {$relative}", $author);
+                $space = $defaultSpace ?? ($spaceSlug === '' ? null : Space::findByReference($spaceSlug));
+                Wiki::write($title, $body, "Imported from {$relative}", $author, space: $space);
             }
 
             if ($this->output->isVerbose() || $status !== 'unchanged') {
@@ -111,7 +124,7 @@ final class ImportCommand extends Command
      * is then dropped from the body, since the page shows its title), else
      * the file name.
      *
-     * @return array{string, string}
+     * @return array{string, string, string} title, body and space slug
      */
     private function parse(SplFileInfo $file): array
     {
@@ -130,7 +143,7 @@ final class ImportCommand extends Command
             $title = str_contains($name, ' ') ? $name : Str::ucfirst(str_replace(['-', '_'], ' ', $name));
         }
 
-        return [$title, rtrim($body)."\n"];
+        return [$title, rtrim($body)."\n", trim($meta['space'] ?? '')];
     }
 
     private function author(string $id): ?Authenticatable

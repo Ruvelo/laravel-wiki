@@ -199,6 +199,18 @@
         details.wiki-help summary { cursor: pointer; color: var(--wiki-text-3); }
         details.wiki-help code { font-family: var(--wiki-mono); }
         nav[role=navigation] { margin-top: 1.5rem; font-size: .875rem; }
+        .wiki-spaces { position: relative; }
+        .wiki-spaces summary { cursor: pointer; list-style: none; }
+        .wiki-spaces summary::after { content: " ▾"; color: var(--wiki-text-3); }
+        .wiki-spaces ul { position: absolute; right: 0; z-index: 10; min-width: 12rem; margin: .4rem 0 0; padding: .4rem; list-style: none; background: var(--wiki-bg); border: 1px solid var(--wiki-line); border-radius: var(--wiki-radius); box-shadow: 0 8px 24px rgb(0 0 0 / .08); }
+        .wiki-spaces li { padding: .3rem .5rem; }
+        .wiki-spaces small, .wiki-badge { color: var(--wiki-text-3); font-size: .75rem; }
+        .wiki-badge { border: 1px solid var(--wiki-line); border-radius: 999px; padding: .05rem .5rem; }
+        .wiki-space-tag { background: var(--wiki-accent-soft); color: var(--wiki-accent-ink); border-radius: 999px; padding: .05rem .6rem; font-size: .8rem; }
+        .wiki-table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 1rem 0; }
+        .wiki-table th, .wiki-table td { border-bottom: 1px solid var(--wiki-line); padding: .5rem; text-align: left; vertical-align: middle; }
+        .wiki-answer { background: var(--wiki-subtle); border: 1px solid var(--wiki-line); border-radius: var(--wiki-radius-lg); padding: 1rem 1.25rem; margin: 1rem 0; }
+        .wiki-answer sup a, .wiki-cite { font-size: .75em; }
         nav[role=navigation] svg { width: 1rem; height: 1rem; }
     </style>
     @stack('wiki-head')
@@ -210,6 +222,20 @@
             <input type="search" name="q" value="{{ request()->routeIs('wiki.search') ? request('q') : '' }}" placeholder="Search pages…" aria-label="Search pages">
         </form>
         <nav>
+            @if (($spaceList = $spaceMenu())->count() > 1)
+                <details class="wiki-spaces">
+                    <summary>Spaces</summary>
+                    <ul>
+                        @foreach ($spaceList as $item)
+                            <li><a href="{{ route('wiki.spaces.show', $item) }}">{{ $item->name }}</a>@if ($item->visibility !== 'public') <small>{{ $item->visibility }}</small>@endif</li>
+                        @endforeach
+                        <li><a href="{{ route('wiki.spaces.index') }}">All spaces…</a></li>
+                    </ul>
+                </details>
+            @endif
+            @if ($canAsk)
+                <a href="{{ route('wiki.ask') }}">Ask</a>
+            @endif
             <a href="{{ route('wiki.index') }}">All pages</a>
             <a href="{{ route('wiki.recent') }}">Recent changes</a>
             @if ($canEdit)

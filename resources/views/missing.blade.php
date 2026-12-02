@@ -9,7 +9,7 @@
 
     <p>There is no page here yet.</p>
 
-    @if ($canEdit)
+    @if ($canEdit && ($canCreate ?? true))
         <p><a class="wiki-btn" href="{{ route('wiki.create', ['title' => $title]) }}">Create “{{ $title }}”</a></p>
     @endif
 

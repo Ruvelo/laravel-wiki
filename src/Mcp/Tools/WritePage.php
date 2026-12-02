@@ -10,16 +10,18 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Ruvelo\Wiki\Access\Access;
 use Ruvelo\Wiki\Exceptions\EditConflict;
 use Ruvelo\Wiki\Exceptions\InvalidTitle;
 use Ruvelo\Wiki\Exceptions\PageAlreadyExists;
 use Ruvelo\Wiki\Mcp\Present;
 use Ruvelo\Wiki\Models\Page;
+use Ruvelo\Wiki\Models\Space;
 use Ruvelo\Wiki\Wiki;
 
 /**
  * Only offered when `wiki.mcp.allow_writes` is true, and then only to users
- * who pass the `wiki-edit` gate. Every save is a revision, so nothing an
+ * who may edit the page (or, for a new page, its space), like the web UI. Every save is a revision, so nothing an
  * agent writes is lost: it can be diffed and restored from the history.
  */
 #[IsDestructive(false)]
@@ -44,6 +46,7 @@ class WritePage extends Tool
             'summary' => $schema->string()->max(255)->description('What changed and why, in a few words, e.g. "Add the EU refund window".')->required(),
             'base_revision' => $schema->integer()->description('The revision you based this edit on, from read_page. Leave it out only when creating a page.'),
             'slug' => $schema->string()->description('To rename an existing page, its current slug; the title then becomes its new title.'),
+            'space' => $schema->string()->description('For a new page, the slug of the space to create it in (the default space if left out). Ignored for existing pages.'),
         ];
     }
 
@@ -51,7 +54,9 @@ class WritePage extends Tool
     {
         $user = $request->user();
 
-        if (! Wiki::canEdit($user)) {
+        $access = app(Access::class);
+
+        if (! $access->mayEditSomething($user)) {
             return Response::error($user === null
                 ? 'Writing to the wiki needs a signed-in user.'
                 : 'You don’t have permission to edit the wiki.');
@@ -63,6 +68,7 @@ class WritePage extends Tool
             'summary' => ['required', 'string', 'max:255'],
             'base_revision' => ['nullable', 'integer'],
             'slug' => ['nullable', 'string', 'max:255'],
+            'space' => ['nullable', 'string', 'max:255'],
         ]);
 
         $title = trim($data['title']);
@@ -72,11 +78,29 @@ class WritePage extends Tool
         if (isset($data['slug'])) {
             $page = Page::query()->where('slug', $data['slug'])->first();
 
-            if ($page === null) {
+            if ($page === null || ! $access->can($user, 'view', $page)) {
                 return Response::error("There is no page with the slug “{$data['slug']}”.");
             }
         } else {
             $page = Wiki::find($title);
+
+            // A page the agent can't see: refuse without saying it exists.
+            if ($page !== null && ! $access->can($user, 'view', $page)) {
+                return Response::error('You can’t write a page with that title. Choose another title.');
+            }
+        }
+
+        if ($page !== null && ! $access->can($user, 'edit', $page)) {
+            return Response::error("You don’t have permission to edit “{$page->title}”.");
+        }
+
+        $space = null;
+        if ($page === null) {
+            $space = isset($data['space']) ? Space::query()->where('slug', $data['space'])->first() : Space::default();
+
+            if ($space === null || ! $access->can($user, 'edit', $space)) {
+                return Response::error('You can’t create pages in that space. Use list_pages to see the spaces you can use.');
+            }
         }
 
         $before = $page?->currentRevisionId();
@@ -88,7 +112,7 @@ class WritePage extends Tool
 
         try {
             if ($page === null) {
-                $page = Wiki::create($title, $body, $data['summary'], $user);
+                $page = Wiki::create($title, $body, $data['summary'], $user, $space);
             } elseif (! $page->isUnchanged($title, $body)) {
                 $page->commit($title, $body, $data['summary'], $user, $basedOn);
             }

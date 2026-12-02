@@ -31,6 +31,7 @@ final class PageResource extends JsonResource
         $page = [
             'title' => $this->title,
             'slug' => $this->slug,
+            'space' => $this->space?->slug,
             'url' => route('wiki.show', $this->resource),
             'updated_at' => $this->updated_at->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
@@ -45,7 +46,7 @@ final class PageResource extends JsonResource
             'body' => $this->body,
             'html' => $this->html(),
             'links' => $this->outgoingLinks(),
-            'backlinks' => $this->backlinks()->orderBy('title')->pluck('slug')->all(),
+            'backlinks' => $this->backlinks()->visibleTo($request->user())->orderBy('title')->pluck('slug')->all(),
         ];
     }
 }
