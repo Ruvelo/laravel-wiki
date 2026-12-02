@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ruvelo\Wiki\Tests\Feature;
 
+use Anthropic\Client;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Ruvelo\Wiki\Ai\AiException;
@@ -181,12 +182,64 @@ class AskWikiTest extends TestCase
 
         $this->assertSame(['refund-policy'], array_column($answer->citations, 'slug'));
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.anthropic.com/v1/messages'
-            && $request->hasHeader('Authorization', 'Bearer test-key')
-            && $request->hasHeader('anthropic-version', '2026-10-21')
+            && $request->method() === 'POST'
+            && $request->header('x-api-key') === ['test-key']
+            && $request->header('anthropic-version') === ['2026-10-21']
+            && $request->header('Content-Type') === ['application/json']
+            && ! $request->hasHeader('Authorization')
             && ! $request->hasHeader('anthropic-beta')
             && $request['model'] === 'claude-opus-5-5'
             && $request['output_config'] === ['effort' => 'low']
             && ! isset($request['fallbacks']));
+    }
+
+    public function test_the_plain_http_client_authenticates_with_x_api_key(): void
+    {
+        $this->enable();
+        Http::fake(['api.anthropic.com/*' => Http::response($this->claudeReply('30 days [1].'))]);
+        app()->instance(LanguageModel::class, new AnthropicClient('sk-ant-test', useSdk: false));
+
+        Wiki::ask('refund days', $this->user());
+
+        Http::assertSent(function (Request $request): bool {
+            $headers = array_change_key_case(array_map(fn (array $values): string => implode(',', $values), $request->headers()));
+
+            return $request->url() === 'https://api.anthropic.com/v1/messages'
+                && $request->method() === 'POST'
+                && ($headers['x-api-key'] ?? null) === 'sk-ant-test'
+                && ($headers['anthropic-version'] ?? null) === AnthropicClient::API_VERSION
+                && ($headers['content-type'] ?? null) === 'application/json'
+                && ($headers['anthropic-beta'] ?? null) === 'server-side-fallback-2026-07-01'
+                && ! isset($headers['authorization']);
+        });
+        $this->assertSame('2026-10-21', Client::ANTHROPIC_API_VERSION, 'The plain HTTP path sends the version the SDK sends.');
+    }
+
+    public function test_oauth_tokens_are_an_explicit_opt_in(): void
+    {
+        $this->enable(['token_type' => 'oauth']);
+        Http::fake(['api.anthropic.com/*' => Http::response($this->claudeReply('30 days [1].'))]);
+        app()->instance(LanguageModel::class, new AnthropicClient('oauth-token', fallbacks: false, useSdk: false, tokenType: AnthropicClient::OAUTH));
+
+        Wiki::ask('refund days', $this->user());
+
+        Http::assertSent(fn (Request $request): bool => $request->header('Authorization') === ['Bearer oauth-token']
+            && $request->header('anthropic-beta') === ['oauth-2025-04-20']
+            && ! $request->hasHeader('x-api-key'));
+
+        $this->assertSame(AnthropicClient::OAUTH, (fn () => $this->tokenType)->call(AnthropicClient::fromConfig()));
+    }
+
+    public function test_the_sdk_gets_the_key_as_an_api_key_not_an_auth_token(): void
+    {
+        $client = (new AnthropicClient('sk-ant-test'))->sdkClient();
+
+        $this->assertSame('sk-ant-test', $client->apiKey);
+        $this->assertSame('', $client->authToken);
+
+        $oauth = (new AnthropicClient('oauth-token', tokenType: AnthropicClient::OAUTH))->sdkClient();
+        $this->assertSame('', $oauth->apiKey);
+        $this->assertSame('oauth-token', $oauth->authToken);
     }
 
     public function test_a_configured_model_and_url_are_used(): void

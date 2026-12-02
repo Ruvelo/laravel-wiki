@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows
 - Commands: `wiki:space` (list, show, create, update, delete), `wiki:grant` (give or revoke), `wiki:move` (move pages, set page visibility). `wiki:export --as=<user>` exports only what that user may read, `--space` one space; exports record each page's space and `wiki:import` honours it (or `--space`).
 - PHP API: `Wiki::can()`, `Wiki::grant()`, `Wiki::revoke()`, `Wiki::findFor()`, the `Page::visibleTo($user)` and `inSpace()` scopes, and a `space` argument on `Wiki::create()` and `Wiki::write()`. Gates `wiki.view`, `wiki.edit` and `wiki.admin` for `@can` and policies.
 - **Ask the wiki.** A question answered from the pages the asker may read, with numbered citations to them: at `/wiki/_/ask`, `POST /api/wiki/ask`, the `ask_wiki` MCP tool and `Wiki::ask()`. Retrieval uses the wiki's search, plus optional embeddings (any OpenAI-compatible `/embeddings` API; `wiki:embed` indexes existing pages). Answers come from Claude (`claude-opus-5-5` by default, through `anthropic-ai/sdk` when installed, else plain HTTP) or any OpenAI-compatible chat API, or your own `LanguageModel`. Off until `WIKI_AI_KEY` is set; signed-in users only unless `wiki.ai.allow_guests`.
-- Config: `spaces.*`, `permissions.resolver`, `ai.*`.
+- Config: `spaces.*`, `permissions.resolver`, `ai.*` (including `ai.token_type`: an Anthropic API key by default, or an OAuth access token).
 - `space` in the JSON API's and MCP tools' page data; `space` filters on `GET /api/wiki/pages` and `list_pages`, and a `space` argument on `POST /api/wiki/pages` and `write_page`.
 
 ### Changed

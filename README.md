@@ -226,7 +226,7 @@ It is **off until you add an API key**:
 WIKI_AI_KEY=sk-ant-...
 ```
 
-That's all for Claude (Anthropic), the default. The model is `claude-opus-5-5`; change it with `WIKI_AI_MODEL`. If `anthropic-ai/sdk` (1.16 or later) is installed, the wiki calls Claude through Anthropic's official PHP SDK; otherwise over plain HTTP. Both go through Laravel's HTTP client.
+That's all for Claude (Anthropic), the default: the key is an Anthropic API key. The model is `claude-opus-5-5`; change it with `WIKI_AI_MODEL`. If `anthropic-ai/sdk` (1.16 or later) is installed, the wiki calls Claude through Anthropic's official PHP SDK; otherwise it posts to the Messages API itself, with the key in an `x-api-key` header. Both go through Laravel's HTTP client. To use an OAuth access token instead of an API key, set `WIKI_AI_TOKEN_TYPE=oauth`.
 
 ```bash
 composer require anthropic-ai/sdk   # optional
@@ -318,6 +318,7 @@ php artisan vendor:publish --tag=wiki-config
 | `ai.enabled` | `true` (`WIKI_AI`) | Master switch: `false` turns Ask the wiki off even with a key |
 | `ai.provider` | `anthropic` (`WIKI_AI_PROVIDER`) | `anthropic`, `openai` (any OpenAI-compatible API) or your `LanguageModel` class |
 | `ai.api_key` | `null` (`WIKI_AI_KEY`) | Turns Ask the wiki on |
+| `ai.token_type` | `api_key` (`WIKI_AI_TOKEN_TYPE`) | Anthropic: `api_key` (an API key, sent as `x-api-key`) or `oauth` (an OAuth access token, sent as a Bearer token with the OAuth beta header) |
 | `ai.model` | `null` (`WIKI_AI_MODEL`) | `claude-opus-5-5` for Anthropic when empty; required for `openai` |
 | `ai.base_url` | `null` (`WIKI_AI_URL`) | The provider's address: `https://api.anthropic.com` or `https://api.openai.com/v1` when empty |
 | `ai.max_tokens` | `16000` | Anthropic: the most the model may write, thinking included |

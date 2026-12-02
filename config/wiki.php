@@ -140,6 +140,9 @@ return [
         'enabled' => (bool) env('WIKI_AI', true),
         'provider' => env('WIKI_AI_PROVIDER', 'anthropic'),
         'api_key' => env('WIKI_AI_KEY'),
+        // Anthropic only: "api_key" (sent as x-api-key), or "oauth" if
+        // api_key holds an OAuth access token (sent as a Bearer token).
+        'token_type' => env('WIKI_AI_TOKEN_TYPE', 'api_key'),
         'model' => env('WIKI_AI_MODEL'),
         'base_url' => env('WIKI_AI_URL'),
         'max_tokens' => 16000,

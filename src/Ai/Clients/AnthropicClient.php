@@ -24,9 +24,17 @@ final class AnthropicClient implements LanguageModel
 
     public const DEFAULT_URL = 'https://api.anthropic.com';
 
-    private const API_VERSION = '2026-10-21';
+    /** The version anthropic-ai/sdk 1.16 sends; the plain HTTP path matches it. */
+    public const API_VERSION = '2026-10-21';
+
+    /** `wiki.ai.token_type`: an API key (the default) or an OAuth access token. */
+    public const API_KEY = 'api_key';
+
+    public const OAUTH = 'oauth';
 
     private const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+    private const OAUTH_BETA = 'oauth-2025-04-20';
 
     public function __construct(
         private readonly string $apiKey,
@@ -37,6 +45,7 @@ final class AnthropicClient implements LanguageModel
         private readonly bool $fallbacks = true,
         private readonly int $timeout = 120,
         private readonly ?bool $useSdk = null,
+        private readonly string $tokenType = self::API_KEY,
     ) {}
 
     public static function fromConfig(): self
@@ -51,6 +60,7 @@ final class AnthropicClient implements LanguageModel
             effort: is_string($effort) && $effort !== '' ? $effort : null,
             fallbacks: (bool) config('wiki.ai.fallbacks', true),
             timeout: (int) config('wiki.ai.timeout', 120),
+            tokenType: config('wiki.ai.token_type') === self::OAUTH ? self::OAUTH : self::API_KEY,
         );
     }
 
@@ -102,16 +112,7 @@ final class AnthropicClient implements LanguageModel
      */
     private function viaSdk(string $system, string $prompt): array
     {
-        $client = new Client(
-            apiKey: $this->apiKey,
-            baseUrl: rtrim($this->baseUrl ?? self::DEFAULT_URL, '/'),
-            requestOptions: [
-                // Laravel's Guzzle client, so Http::fake() and its events apply.
-                'transporter' => Http::timeout($this->timeout)->buildClient(),
-                'timeout' => (float) $this->timeout,
-            ],
-            openTelemetry: false,
-        );
+        $client = $this->sdkClient();
 
         try {
             $message = $client->beta->messages->create(
@@ -121,7 +122,7 @@ final class AnthropicClient implements LanguageModel
                 fallbacks: $this->fallbacks ? 'default' : null,
                 outputConfig: ($effort = $this->effort()) === null ? null : ['effort' => $effort],
                 system: $system,
-                betas: $this->fallbacks ? [self::FALLBACK_BETA] : null,
+                betas: $this->betas() === [] ? null : $this->betas(),
             );
         } catch (Throwable $e) {
             // The SDK's API errors (rate limits, overload, bad key...) and
@@ -137,6 +138,63 @@ final class AnthropicClient implements LanguageModel
         }
 
         return [(string) $message->stopReason, $text];
+    }
+
+    /**
+     * The SDK client, given the key as what it is: an API key by default, an
+     * OAuth access token only when `wiki.ai.token_type` is "oauth". It never
+     * reads credentials from the environment, since one is always passed.
+     *
+     * @internal public for tests
+     */
+    public function sdkClient(): Client
+    {
+        $oauth = $this->tokenType === self::OAUTH;
+
+        return new Client(
+            apiKey: $oauth ? null : $this->apiKey,
+            authToken: $oauth ? $this->apiKey : null,
+            baseUrl: rtrim($this->baseUrl ?? self::DEFAULT_URL, '/'),
+            requestOptions: [
+                // Laravel's Guzzle client, so Http::fake() and its events apply.
+                'transporter' => Http::timeout($this->timeout)->buildClient(),
+                'timeout' => (float) $this->timeout,
+            ],
+            openTelemetry: false,
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function betas(): array
+    {
+        return array_values(array_filter([
+            $this->fallbacks ? self::FALLBACK_BETA : null,
+            $this->tokenType === self::OAUTH ? self::OAUTH_BETA : null,
+        ]));
+    }
+
+    /**
+     * Authentication as the API documents it: `x-api-key` for an API key;
+     * `Authorization: Bearer` plus the OAuth beta for an OAuth access token.
+     *
+     * @return array<string, string>
+     */
+    public function httpHeaders(): array
+    {
+        $headers = $this->tokenType === self::OAUTH
+            ? ['Authorization' => 'Bearer '.$this->apiKey]
+            : ['x-api-key' => $this->apiKey];
+
+        $headers['anthropic-version'] = self::API_VERSION;
+        $headers['Content-Type'] = 'application/json';
+
+        if (($betas = $this->betas()) !== []) {
+            $headers['anthropic-beta'] = implode(',', $betas);
+        }
+
+        return $headers;
     }
 
     /**
@@ -156,12 +214,7 @@ final class AnthropicClient implements LanguageModel
         try {
             $response = Http::timeout($this->timeout)
                 ->retry(2, 1000, throw: false)
-                // As the official SDK sends them for this API version.
-                ->withToken($this->apiKey)
-                ->withHeaders(array_filter([
-                    'anthropic-version' => self::API_VERSION,
-                    'anthropic-beta' => $this->fallbacks ? self::FALLBACK_BETA : null,
-                ]))
+                ->withHeaders($this->httpHeaders())
                 ->acceptJson()
                 ->post(rtrim($this->baseUrl ?? self::DEFAULT_URL, '/').'/v1/messages', $body);
         } catch (ConnectionException $e) {
