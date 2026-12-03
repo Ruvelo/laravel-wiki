@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Ask the wiki through the Anthropic SDK failed on Laravel 12 ("Undefined array key laravel_data"): the SDK now sends its requests through Laravel's HTTP client as ordinary requests. Where the SDK can't start (an old php-http/discovery, or guzzlehttp/psr7 1.x without PSR-17 factories), the wiki uses plain HTTP instead.
 - Search snippets no longer break escaped characters: searching "amp" highlighted the inside of `&amp;` and showed it as text.
 
 ### Changed

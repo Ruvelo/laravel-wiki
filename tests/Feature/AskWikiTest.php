@@ -215,6 +215,23 @@ class AskWikiTest extends TestCase
         $this->assertSame('2026-10-21', Client::ANTHROPIC_API_VERSION, 'The plain HTTP path sends the version the SDK sends.');
     }
 
+    public function test_it_falls_back_to_plain_http_when_the_sdk_cannot_start(): void
+    {
+        $this->enable();
+        Http::fake(['api.anthropic.com/*' => Http::response($this->claudeReply('30 days [1].'))]);
+        $usable = new \ReflectionProperty(AnthropicClient::class, 'sdkUsable');
+        $usable->setValue(null, false); // as with guzzlehttp/psr7 1.x, which has no PSR-17 factories
+
+        try {
+            Wiki::ask('refund days', $this->user());
+        } finally {
+            $usable->setValue(null, null);
+        }
+
+        Http::assertSent(fn (Request $request): bool => $request->header('x-api-key') === ['test-key']
+            && ! $request->hasHeader('X-Stainless-Lang'));
+    }
+
     public function test_oauth_tokens_are_an_explicit_opt_in(): void
     {
         $this->enable(['token_type' => 'oauth']);
