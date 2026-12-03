@@ -21,17 +21,49 @@
 
 # Laravel Wiki
 
-**A drop-in wiki for your Laravel app.** Markdown pages, `[[links]]` between them, and the full history of every change. Keep some pages private with spaces and permissions, and let people ask the wiki a question and get an answer that cites its pages. It runs on your database and your logins, with no frontend build step and no extra services.
+A wiki that lives inside your Laravel app: Markdown pages, `[[links]]` between them, and the full history of every change.
+
+## Quick start
 
 ```
 composer require ruvelo/laravel-wiki
 php artisan migrate
 ```
 
-Then open `/wiki`. Or click around the [live demo](https://ruvelo.github.io/laravel-wiki/) first.
+Then open `/wiki`. Sign in and click *Create “Home”* to write the first page.
 
-Out of the box everything is public to read and any signed-in user can edit, as in 1.x. Spaces, permissions and AI answers are there when you configure them.
+That's it. Anyone can read the wiki and any signed-in user can edit it; to change that, see [Who can edit](#who-can-edit). It runs on your database and your logins, with no frontend build step and no extra services. Want a look first? Click around the [live demo](https://ruvelo.github.io/laravel-wiki/).
 
+## What you get
+
+- Markdown pages, GitHub-style, with an optional table of contents.
+- `[[Wiki links]]` between pages; links to pages not written yet show in red.
+- A menu on the left and the page outline on the right, like the Laravel docs.
+- Every save kept: history, line-by-line diffs and one-click restore.
+- An editor with a live preview, and no lost edits when two people save at once.
+- Search with highlighted snippets, recent changes, and "what links here".
+- Light and dark mode, readable on a phone.
+- Safe to render: raw HTML is escaped, so editors can't inject scripts.
+
+## Optional features
+
+All of these are off by default.
+
+### Private spaces and permissions
+
+Keep some pages for members, or for chosen people and roles only. Off by default: everything sits in one public space until you create another one, with `php artisan wiki:space create` or at `/wiki/_/spaces`. [Details](#spaces-and-permissions).
+
+### Ask the wiki
+
+People ask a question in plain words and get an answer written from the pages they may read, with citations. Uses Claude, or any OpenAI-compatible API. Off until you set `WIKI_AI_KEY` in `.env`. [Details](#ask-the-wiki-ai-answers).
+
+### AI agents (MCP server)
+
+Lets Claude, Cursor and other agents search, read and (if you allow it) edit the wiki. Off by default: `composer require laravel/mcp` and set `WIKI_MCP=true`. [Details](#use-it-from-ai-agents).
+
+### JSON API for apps
+
+Pages, history and Ask the wiki over JSON, behind Sanctum. Off by default: set `WIKI_API=true`. [Details](#json-api).
 ## A quick tour
 
 <img src="art/screenshot-page.png" alt="A wiki page with a table of contents, blue links to existing pages and a red link to a page not written yet">
@@ -57,7 +89,9 @@ Out of the box everything is public to read and any signed-in user can edit, as 
   </tr>
 </table>
 
-## Features
+<a id="features"></a>
+
+## Full feature list
 
 - **Markdown, GitHub-style**: headings, tables, task lists, fenced code, autolinks and strikethrough. Put `[TOC]` on its own line to get a table of contents.
 - **Wiki links**: `[[Deploy guide]]` or `[[Deploy guide|how we ship]]`. A link to a page that doesn't exist yet shows in red; for editors it opens the create form with the title filled in.
@@ -74,37 +108,6 @@ Out of the box everything is public to read and any signed-in user can edit, as 
 - **Readable URLs in any language**: `Café Crème` → `/wiki/café-crème`, `日本語` → `/wiki/日本語`.
 - **Light and dark mode** following the system setting, readable at phone width.
 - **A knowledge source for AI agents**: an optional MCP server lets Claude, Cursor and other agents search, read and ask the wiki, and edit it if you allow, each seeing only what its user may see. Coding agents using [Laravel Boost](https://laravel.com/docs/boost) also learn how to use the package correctly.
-
-## Requirements
-
-| Laravel | PHP | Tested in CI |
-|---|---|---|
-| 12 (12.4.1+; 12.41.1+ for the MCP server, which `laravel/mcp` requires) | 8.3, 8.4, 8.5 | yes, from 12.41.1 (CI installs `laravel/mcp`) |
-| 13 | 8.3, 8.4, 8.5 | yes |
-
-- Any database Laravel supports (tested on SQLite; plain SQL that also suits MySQL, MariaDB and Postgres)
-- Optional: `laravel/mcp` for the MCP server; an API key from Anthropic (or an OpenAI-compatible provider) for Ask the wiki, and `anthropic-ai/sdk` 1.16+ if you want the wiki to call Claude through Anthropic's official PHP SDK (without it, plain HTTP)
-
-## Upgrading from 1.x
-
-Nothing changes until you configure it. Run the new migration:
-
-```
-php artisan migrate
-```
-
-It only adds things: a `{prefix}spaces` table with one public space, *General* (slug `general`), a `space_id` and `visibility` column on pages, and `{prefix}grants` and `{prefix}chunks` tables. Every existing page goes into *General*, so it stays visible to everyone and editable by the same people as before. Your `wiki-edit` gate keeps working as it did.
-
-If you set `run_migrations` to `false` and published the migrations, publish again to get the new one, then migrate:
-
-```
-php artisan vendor:publish --tag=wiki-migrations
-php artisan migrate
-```
-
-If you published the views, publish them again (or compare): the layout gained a space menu and an Ask link, and there are new views for spaces, access and Ask the wiki.
-
-Small visible additions: API and MCP page summaries gain a `space` field, and the header shows a *Spaces* menu once there is more than one space.
 
 ## Who can edit
 
@@ -278,75 +281,6 @@ In your tests, `Http::fake()` covers both built-in providers, the SDK included.
 
 The JSON API has `POST /api/wiki/ask` and the MCP server an `ask_wiki` tool, both answering from what the caller may read.
 
-## Configuration
-
-Publish the config file if you want to change the defaults:
-
-```
-php artisan vendor:publish --tag=wiki-config
-```
-
-| Key | Default | |
-|---|---|---|
-| `name` | `Wiki` (`WIKI_NAME`) | Shown in the header and page titles |
-| `path` | `wiki` (`WIKI_PATH`) | URL prefix |
-| `domain` | `null` | Serve the wiki on its own (sub)domain |
-| `middleware` | `['web']` | Applied to every route |
-| `edit_middleware` | `[]` | Extra middleware for create/edit/delete/restore (signing in is always required) |
-| `home` | `home` | Slug shown at the wiki root |
-| `sidebar` | `sidebar` | Slug of the page used as the left menu; `null` for an automatic list |
-| `table_prefix` | `wiki_` | Tables are `{prefix}pages`, `revisions`, `links`, `spaces`, `grants` and `chunks` |
-| `run_migrations` | `true` | Set to `false` if you publish and manage the migration yourself |
-| `user_model` | your `users` provider model | Who revisions are attributed to |
-| `user_name_attribute` | `name` | Shown as the author in the history |
-| `per_page` | `50` | Page size for lists and search |
-| `routes` | `true` | Set to `false` to register routes yourself (copy `routes/web.php`) |
-| `api.enabled` | `false` (`WIKI_API`) | Turn on the JSON API |
-| `api.prefix` | `api/wiki` | Where the JSON API lives |
-| `api.middleware` | `['api', 'auth:sanctum']` | Applied to every API route |
-| `mcp.enabled` | `false` (`WIKI_MCP`) | Turn on the MCP server for AI agents (needs `laravel/mcp`) |
-| `mcp.path` | `mcp/wiki` | The MCP HTTP endpoint; `null` for none |
-| `mcp.middleware` | `['auth:sanctum']` | Applied to the MCP endpoint. Use a token guard: agents can't hold a session |
-| `mcp.local` | `wiki` | Handle for `php artisan mcp:start wiki`; `null` for none |
-| `mcp.local_user` | `null` (`WIKI_MCP_USER`) | User id the local server acts as; a guest otherwise |
-| `mcp.allow_writes` | `false` (`WIKI_MCP_WRITES`) | Offer the `write_page` tool (still needs edit rights on the page or space) |
-| `markdown.extensions` | `[]` | Extra CommonMark extensions |
-| `markdown.options` | `[]` | CommonMark options, merged over the defaults |
-| `spaces.default` | `general` | Slug of the space new pages go to (created on first use) |
-| `spaces.default_name` | `General` | Its name, when the wiki creates it |
-| `permissions.resolver` | `DefaultPermissionResolver` | Who is an admin and which roles a user has (see [Spaces and permissions](#spaces-and-permissions)) |
-| `ai.enabled` | `true` (`WIKI_AI`) | Master switch: `false` turns Ask the wiki off even with a key |
-| `ai.provider` | `anthropic` (`WIKI_AI_PROVIDER`) | `anthropic`, `openai` (any OpenAI-compatible API) or your `LanguageModel` class |
-| `ai.api_key` | `null` (`WIKI_AI_KEY`) | Turns Ask the wiki on |
-| `ai.token_type` | `api_key` (`WIKI_AI_TOKEN_TYPE`) | Anthropic: `api_key` (an API key, sent as `x-api-key`) or `oauth` (an OAuth access token, sent as a Bearer token with the OAuth beta header) |
-| `ai.model` | `null` (`WIKI_AI_MODEL`) | `claude-opus-5-5` for Anthropic when empty; required for `openai` |
-| `ai.base_url` | `null` (`WIKI_AI_URL`) | The provider's address: `https://api.anthropic.com` or `https://api.openai.com/v1` when empty |
-| `ai.max_tokens` | `16000` | Anthropic: the most the model may write, thinking included |
-| `ai.timeout` | `120` | Seconds to wait for the provider |
-| `ai.effort` | `medium` (`WIKI_AI_EFFORT`) | Anthropic: `low`, `medium`, `high`, `xhigh` or `max`; `null` for the model's default |
-| `ai.fallbacks` | `true` | Anthropic: if the model declines a question, let Anthropic retry it on its default substitute model |
-| `ai.max_pages` | `5` | Pages the answer may draw on |
-| `ai.max_chunks` | `8` | Passages sent to the model |
-| `ai.chunk_chars` | `1500` | Passage length: pages are split by headings, then by paragraphs |
-| `ai.max_context_chars` | `24000` | Most characters of wiki text in one question |
-| `ai.allow_guests` | `false` | Let guests ask (about public pages) |
-| `ai.middleware` | `['throttle:20,1']` | Applied to asking, on the web and in the API |
-| `ai.embeddings.enabled` | `false` (`WIKI_AI_EMBEDDINGS`) | Also find passages by meaning |
-| `ai.embeddings.provider` | `openai` (`WIKI_AI_EMBEDDINGS_PROVIDER`) | Any OpenAI-compatible `/embeddings` API, or your `Embedder` class |
-| `ai.embeddings.api_key` | `null` (`WIKI_AI_EMBEDDINGS_KEY`) | Defaults to `ai.api_key` |
-| `ai.embeddings.model` | `null` (`WIKI_AI_EMBEDDINGS_MODEL`) | Required with embeddings on |
-| `ai.embeddings.base_url` | `https://api.openai.com/v1` (`WIKI_AI_EMBEDDINGS_URL`) | e.g. `https://api.voyageai.com/v1` or `http://localhost:11434/v1` |
-
-## Making it look like your app
-
-The views are plain Blade with the styles inlined in one layout. Publish them and edit as you like:
-
-```
-php artisan vendor:publish --tag=wiki-views
-```
-
-They land in `resources/views/vendor/wiki`. Every page extends `layout.blade.php`, so swapping that one file for your own layout is enough to put the wiki inside your app's chrome. Each page fills a `content` section and a `title` section. The layout also has a `wiki-head` stack for extra `<head>` tags, and colors are CSS variables (`--wiki-accent` and friends) at the top of the layout.
-
 ## Use it from AI agents
 
 The wiki can be a knowledge source for AI agents: Claude Code, Claude Desktop, Cursor, ChatGPT or anything else that speaks the [Model Context Protocol](https://modelcontextprotocol.io). Ask "how do refunds work?" and the agent searches the wiki, reads the right pages and cites them. (This is separate from [Ask the wiki](#ask-the-wiki-ai-answers): here the agent's own model does the answering.)
@@ -441,6 +375,16 @@ Mcp::web('/mcp/handbook', \Ruvelo\Wiki\Mcp\WikiServer::class)->middleware(['auth
 
 If your app uses [Laravel Boost](https://laravel.com/docs/boost), `php artisan boost:install` (or `boost:update --discover`) picks up the wiki's guidelines, so your coding agent knows to write pages through `Wiki::write()` rather than the tables, to render with `$page->html()`, to use the factory in tests, and so on.
 
+## Making it look like your app
+
+The views are plain Blade with the styles inlined in one layout. Publish them and edit as you like:
+
+```
+php artisan vendor:publish --tag=wiki-views
+```
+
+They land in `resources/views/vendor/wiki`. Every page extends `layout.blade.php`, so swapping that one file for your own layout is enough to put the wiki inside your app's chrome. Each page fills a `content` section and a `title` section. The layout also has a `wiki-head` stack for extra `<head>` tags, and colors are CSS variables (`--wiki-accent` and friends) at the top of the layout.
+
 ## For developers
 
 ### PHP API
@@ -530,6 +474,100 @@ Page::factory()->linkingTo('Deploy guide')->create(); // with a revision and ind
 Special pages live under `/_/`, which can never collide with a page: slugs never contain an underscore.
 
 Renaming a page keeps its address. Links written with the old title (`[[Old title]]`) still resolve, because they point at the slug.
+
+## Requirements
+
+| Laravel | PHP | Tested in CI |
+|---|---|---|
+| 12 (12.4.1+; 12.41.1+ for the MCP server, which `laravel/mcp` requires) | 8.3, 8.4, 8.5 | yes, from 12.41.1 (CI installs `laravel/mcp`) |
+| 13 | 8.3, 8.4, 8.5 | yes |
+
+- Any database Laravel supports (tested on SQLite; plain SQL that also suits MySQL, MariaDB and Postgres)
+- Optional: `laravel/mcp` for the MCP server; an API key from Anthropic (or an OpenAI-compatible provider) for Ask the wiki, and `anthropic-ai/sdk` 1.16+ if you want the wiki to call Claude through Anthropic's official PHP SDK (without it, plain HTTP)
+
+<a id="configuration"></a>
+
+## Configuration reference
+
+Publish the config file if you want to change the defaults:
+
+```
+php artisan vendor:publish --tag=wiki-config
+```
+
+| Key | Default | |
+|---|---|---|
+| `name` | `Wiki` (`WIKI_NAME`) | Shown in the header and page titles |
+| `path` | `wiki` (`WIKI_PATH`) | URL prefix |
+| `domain` | `null` | Serve the wiki on its own (sub)domain |
+| `middleware` | `['web']` | Applied to every route |
+| `edit_middleware` | `[]` | Extra middleware for create/edit/delete/restore (signing in is always required) |
+| `home` | `home` | Slug shown at the wiki root |
+| `sidebar` | `sidebar` | Slug of the page used as the left menu; `null` for an automatic list |
+| `table_prefix` | `wiki_` | Tables are `{prefix}pages`, `revisions`, `links`, `spaces`, `grants` and `chunks` |
+| `run_migrations` | `true` | Set to `false` if you publish and manage the migration yourself |
+| `user_model` | your `users` provider model | Who revisions are attributed to |
+| `user_name_attribute` | `name` | Shown as the author in the history |
+| `per_page` | `50` | Page size for lists and search |
+| `routes` | `true` | Set to `false` to register routes yourself (copy `routes/web.php`) |
+| `api.enabled` | `false` (`WIKI_API`) | Turn on the JSON API |
+| `api.prefix` | `api/wiki` | Where the JSON API lives |
+| `api.middleware` | `['api', 'auth:sanctum']` | Applied to every API route |
+| `mcp.enabled` | `false` (`WIKI_MCP`) | Turn on the MCP server for AI agents (needs `laravel/mcp`) |
+| `mcp.path` | `mcp/wiki` | The MCP HTTP endpoint; `null` for none |
+| `mcp.middleware` | `['auth:sanctum']` | Applied to the MCP endpoint. Use a token guard: agents can't hold a session |
+| `mcp.local` | `wiki` | Handle for `php artisan mcp:start wiki`; `null` for none |
+| `mcp.local_user` | `null` (`WIKI_MCP_USER`) | User id the local server acts as; a guest otherwise |
+| `mcp.allow_writes` | `false` (`WIKI_MCP_WRITES`) | Offer the `write_page` tool (still needs edit rights on the page or space) |
+| `markdown.extensions` | `[]` | Extra CommonMark extensions |
+| `markdown.options` | `[]` | CommonMark options, merged over the defaults |
+| `spaces.default` | `general` | Slug of the space new pages go to (created on first use) |
+| `spaces.default_name` | `General` | Its name, when the wiki creates it |
+| `permissions.resolver` | `DefaultPermissionResolver` | Who is an admin and which roles a user has (see [Spaces and permissions](#spaces-and-permissions)) |
+| `ai.enabled` | `true` (`WIKI_AI`) | Master switch: `false` turns Ask the wiki off even with a key |
+| `ai.provider` | `anthropic` (`WIKI_AI_PROVIDER`) | `anthropic`, `openai` (any OpenAI-compatible API) or your `LanguageModel` class |
+| `ai.api_key` | `null` (`WIKI_AI_KEY`) | Turns Ask the wiki on |
+| `ai.token_type` | `api_key` (`WIKI_AI_TOKEN_TYPE`) | Anthropic: `api_key` (an API key, sent as `x-api-key`) or `oauth` (an OAuth access token, sent as a Bearer token with the OAuth beta header) |
+| `ai.model` | `null` (`WIKI_AI_MODEL`) | `claude-opus-5-5` for Anthropic when empty; required for `openai` |
+| `ai.base_url` | `null` (`WIKI_AI_URL`) | The provider's address: `https://api.anthropic.com` or `https://api.openai.com/v1` when empty |
+| `ai.max_tokens` | `16000` | Anthropic: the most the model may write, thinking included |
+| `ai.timeout` | `120` | Seconds to wait for the provider |
+| `ai.effort` | `medium` (`WIKI_AI_EFFORT`) | Anthropic: `low`, `medium`, `high`, `xhigh` or `max`; `null` for the model's default |
+| `ai.fallbacks` | `true` | Anthropic: if the model declines a question, let Anthropic retry it on its default substitute model |
+| `ai.max_pages` | `5` | Pages the answer may draw on |
+| `ai.max_chunks` | `8` | Passages sent to the model |
+| `ai.chunk_chars` | `1500` | Passage length: pages are split by headings, then by paragraphs |
+| `ai.max_context_chars` | `24000` | Most characters of wiki text in one question |
+| `ai.allow_guests` | `false` | Let guests ask (about public pages) |
+| `ai.middleware` | `['throttle:20,1']` | Applied to asking, on the web and in the API |
+| `ai.embeddings.enabled` | `false` (`WIKI_AI_EMBEDDINGS`) | Also find passages by meaning |
+| `ai.embeddings.provider` | `openai` (`WIKI_AI_EMBEDDINGS_PROVIDER`) | Any OpenAI-compatible `/embeddings` API, or your `Embedder` class |
+| `ai.embeddings.api_key` | `null` (`WIKI_AI_EMBEDDINGS_KEY`) | Defaults to `ai.api_key` |
+| `ai.embeddings.model` | `null` (`WIKI_AI_EMBEDDINGS_MODEL`) | Required with embeddings on |
+| `ai.embeddings.base_url` | `https://api.openai.com/v1` (`WIKI_AI_EMBEDDINGS_URL`) | e.g. `https://api.voyageai.com/v1` or `http://localhost:11434/v1` |
+
+<a id="upgrading"></a>
+
+## Upgrading from 1.x
+
+Nothing changes until you configure it. Run the new migration:
+
+```
+php artisan migrate
+```
+
+It only adds things: a `{prefix}spaces` table with one public space, *General* (slug `general`), a `space_id` and `visibility` column on pages, and `{prefix}grants` and `{prefix}chunks` tables. Every existing page goes into *General*, so it stays visible to everyone and editable by the same people as before. Your `wiki-edit` gate keeps working as it did.
+
+If you set `run_migrations` to `false` and published the migrations, publish again to get the new one, then migrate:
+
+```
+php artisan vendor:publish --tag=wiki-migrations
+php artisan migrate
+```
+
+If you published the views, publish them again (or compare): the layout gained a space menu and an Ask link, and there are new views for spaces, access and Ask the wiki.
+
+Small visible additions: API and MCP page summaries gain a `space` field, and the header shows a *Spaces* menu once there is more than one space.
 
 ## Contributing
 
