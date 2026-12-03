@@ -27,7 +27,7 @@
     },
     "require-dev": {
         "anthropic-ai/sdk": "^1.16",
-        "guzzlehttp/psr7": "^2.6",
+        "guzzlehttp/psr7": "^3.6",
         "larastan/larastan": "^3.13",
         "laravel/mcp": "^1.0",
         "laravel/pint": "^1.32",
