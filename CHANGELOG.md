@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-03
+
 ### Added
 
 - **Spaces and permissions.** Pages live in spaces that are `public`, `members` (signed-in users) or `private`. A page can be made stricter than its space. Users and roles can be given `view`, `edit` or `admin` on a space or a page. Roles come from a `wikiRoles()` method on the user model, else spatie/laravel-permission when it is installed; wiki-wide admins pass the new `wiki-admin` gate; `wiki.permissions.resolver` takes your own `PermissionResolver`.
@@ -75,7 +77,8 @@ First release.
 - Configurable CommonMark extensions and options.
 - Ruvelo house style UI: light and dark, no build step, themable through CSS variables.
 
-[Unreleased]: https://github.com/Ruvelo/laravel-wiki/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Ruvelo/laravel-wiki/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Ruvelo/laravel-wiki/releases/tag/v1.0.0
