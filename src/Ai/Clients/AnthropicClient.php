@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ruvelo\Wiki\Ai\Clients;
 
 use Anthropic\Client;
+use Http\Discovery\Psr17FactoryDiscovery;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Ruvelo\Wiki\Ai\AiException;
@@ -81,15 +82,36 @@ final class AnthropicClient implements LanguageModel
         return $text;
     }
 
+    /** @var bool|null whether the SDK can start here, worked out once */
+    private static ?bool $sdkUsable = null;
+
     /**
-     * The SDK, at a version that knows server-side fallbacks (1.16+). An
-     * older one is left alone and plain HTTP used instead.
+     * The SDK, at a version that knows server-side fallbacks (1.16+), and
+     * able to start: it finds its PSR-17 factories through
+     * php-http/discovery, which needs a recent discovery and, with Guzzle,
+     * guzzlehttp/psr7 2.x. Otherwise the SDK is left alone and plain HTTP
+     * used, which works everywhere.
      */
     public static function sdkInstalled(): bool
     {
-        return class_exists(Client::class)
+        return self::$sdkUsable ??= class_exists(Client::class)
             && defined('Anthropic\\VERSION')
-            && version_compare((string) constant('Anthropic\\VERSION'), '1.16.0', '>=');
+            && version_compare((string) constant('Anthropic\\VERSION'), '1.16.0', '>=')
+            && self::psr17Available();
+    }
+
+    private static function psr17Available(): bool
+    {
+        // An old discovery has no findUriFactory(): that Error is caught too.
+        try {
+            Psr17FactoryDiscovery::findUriFactory();
+            Psr17FactoryDiscovery::findStreamFactory();
+            Psr17FactoryDiscovery::findRequestFactory();
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -112,9 +134,8 @@ final class AnthropicClient implements LanguageModel
      */
     private function viaSdk(string $system, string $prompt): array
     {
-        $client = $this->sdkClient();
-
         try {
+            $client = $this->sdkClient();
             $message = $client->beta->messages->create(
                 maxTokens: $this->maxTokens,
                 messages: [['role' => 'user', 'content' => $prompt]],
@@ -156,8 +177,8 @@ final class AnthropicClient implements LanguageModel
             authToken: $oauth ? $this->apiKey : null,
             baseUrl: rtrim($this->baseUrl ?? self::DEFAULT_URL, '/'),
             requestOptions: [
-                // Laravel's Guzzle client, so Http::fake() and its events apply.
-                'transporter' => Http::timeout($this->timeout)->buildClient(),
+                // Through Laravel's HTTP client, so Http::fake() and its events apply.
+                'transporter' => new LaravelHttpTransport($this->timeout),
                 'timeout' => (float) $this->timeout,
             ],
             openTelemetry: false,
