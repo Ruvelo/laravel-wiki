@@ -178,8 +178,9 @@ final class AnthropicClient implements LanguageModel
             baseUrl: rtrim($this->baseUrl ?? self::DEFAULT_URL, '/'),
             requestOptions: [
                 // Through Laravel's HTTP client, so Http::fake() and its events apply.
+                // The transport sets the timeout: anthropic-ai/sdk 1.21 and later
+                // refuse a `timeout` option next to a transporter of your own.
                 'transporter' => new LaravelHttpTransport($this->timeout),
-                'timeout' => (float) $this->timeout,
             ],
             openTelemetry: false,
         );
