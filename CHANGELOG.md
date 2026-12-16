@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Ask the wiki failed with anthropic-ai/sdk 1.21 or later, which refuses a `timeout` request option next to a custom transporter. The timeout (`wiki.ai.timeout`) is now set only on the transport, as before.
+
 ## [1.3.0] - 2026-12-03
 
 ### Added
