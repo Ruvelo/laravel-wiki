@@ -7,7 +7,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    versioning-strategy: increase-if-necessary
+    # A library: widen constraints (^2.6|^3.6) rather than replace them,
+    # so every supported Laravel version can still resolve.
+    versioning-strategy: widen
     groups:
       composer:
         patterns: ['*']
