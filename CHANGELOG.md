@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Search was case-sensitive on PostgreSQL (its `like` is): "cron" didn't find "Cron jobs". It now uses `ilike` there, matching SQLite, MySQL and MariaDB.
 - Ask the wiki failed with anthropic-ai/sdk 1.21 or later, which refuses a `timeout` request option next to a custom transporter. The timeout (`wiki.ai.timeout`) is now set only on the transport, as before.
 
 ## [1.3.0] - 2026-12-03
