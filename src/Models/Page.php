@@ -201,7 +201,7 @@ class Page extends Model
         // and MySQL treats backslash specially, but "!" means the same on all.
         $term = '%'.strtr($text, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         // PostgreSQL's like is case-sensitive; ilike matches the others.
-        $like = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $like = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
 
         $query->where(fn (Builder $where) => $where->whereRaw("title {$like} ? escape '!'", [$term])->orWhereRaw("body {$like} ? escape '!'", [$term]))
             ->orderByRaw("case when title {$like} ? escape '!' then 0 else 1 end", [$term])
