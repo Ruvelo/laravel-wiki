@@ -101,6 +101,15 @@ final class Wiki
     }
 
     /**
+     * May the user delete the page: `edit` on it, or `admin` when
+     * `wiki.delete_requires_admin` is on.
+     */
+    public static function canDelete(?Authenticatable $user, Page $page): bool
+    {
+        return app(Access::class)->canDelete($user, $page);
+    }
+
+    /**
      * Give a user or a role an ability (view, edit or admin) on a space or a
      * page, replacing any ability they had there.
      *

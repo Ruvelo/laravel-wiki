@@ -52,7 +52,7 @@ class HistoryController extends Controller
         $this->authorizeWiki('edit', $page);
         $page->commit($revision->title, $revision->body, "Restored revision #{$revision->id}", $request->user());
 
-        return redirect()->route('wiki.show', $page)->with('wiki.status', "Restored revision #{$revision->id}.");
+        return redirect()->route('wiki.show', $page)->with('wiki.status', __('wiki::wiki.messages.restored', ['id' => $revision->id]));
     }
 
     public function recent(Request $request): Response

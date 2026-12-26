@@ -48,7 +48,7 @@ class AccessController extends Controller
         $space->fill(array_intersect_key($data, array_flip(['name', 'description', 'visibility'])))->save();
         $this->applyGrants($request, Grant::SPACE, $space->id);
 
-        return redirect()->route('wiki.access.space', $space)->with('wiki.status', 'Access saved.');
+        return redirect()->route('wiki.access.space', $space)->with('wiki.status', __('wiki::wiki.messages.access_saved'));
     }
 
     public function page(Page $page): Response
@@ -81,7 +81,7 @@ class AccessController extends Controller
 
         $this->applyGrants($request, Grant::PAGE, $page->id);
 
-        return redirect()->route('wiki.access.page', $page)->with('wiki.status', 'Access saved.');
+        return redirect()->route('wiki.access.page', $page)->with('wiki.status', __('wiki::wiki.messages.access_saved'));
     }
 
     private function authorizeSpace(Space $space): void
@@ -119,7 +119,7 @@ class AccessController extends Controller
         $granteeId = $granteeType === Grant::ROLE ? $grantee : Grants::userId($grantee);
 
         if ($granteeId === null) {
-            throw ValidationException::withMessages(['grantee' => "No user with the ID or email “{$grantee}”."]);
+            throw ValidationException::withMessages(['grantee' => __('wiki::wiki.messages.no_user', ['grantee' => $grantee])]);
         }
 
         Grants::give($type, $id, $granteeType, $granteeId, (string) $request->input('ability', Grant::VIEW));

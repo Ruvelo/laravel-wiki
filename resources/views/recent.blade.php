@@ -1,14 +1,14 @@
 @extends('wiki::layout')
 
-@section('title', 'Recent changes')
+@section('title', __('wiki::wiki.recent.title'))
 
 @section('content')
     <div class="wiki-head">
-        <h1>Recent changes</h1>
+        <h1>{{ __('wiki::wiki.recent.title') }}</h1>
     </div>
 
     @if ($revisions->isEmpty())
-        <p class="wiki-muted">No edits yet.</p>
+        <p class="wiki-muted">{{ __('wiki::wiki.recent.empty') }}</p>
     @else
         <ul class="wiki-list">
             @foreach ($revisions as $revision)
@@ -19,7 +19,7 @@
                         <span class="wiki-muted">{{ $revision->summary }}</span>
                     </span>
                     <small>
-                        {{ $revision->authorName() ?? 'someone' }},
+                        {{ $revision->authorName() ?? __('wiki::wiki.history.someone') }},
                         <time datetime="{{ $revision->created_at->toIso8601String() }}">{{ $revision->created_at->diffForHumans() }}</time>
                     </small>
                 </li>

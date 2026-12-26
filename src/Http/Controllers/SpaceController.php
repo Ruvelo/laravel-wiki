@@ -71,11 +71,11 @@ class SpaceController extends Controller
 
         $slug = Str::slug($data['name']);
         if ($slug === '' || Space::query()->where('slug', $slug)->exists()) {
-            return back()->withErrors(['name' => $slug === '' ? 'The name needs a letter or a number.' : 'A space with this name already exists.'])->withInput();
+            return back()->withErrors(['name' => $slug === '' ? __('wiki::wiki.messages.space_name_needs_letter') : __('wiki::wiki.messages.space_taken')])->withInput();
         }
 
         $space = Space::query()->create($data + ['slug' => $slug]);
 
-        return redirect()->route('wiki.access.space', $space)->with('wiki.status', "Created the {$space->name} space.");
+        return redirect()->route('wiki.access.space', $space)->with('wiki.status', __('wiki::wiki.messages.space_created', ['name' => $space->name]));
     }
 }

@@ -75,7 +75,7 @@ class Renderer
             'heading_permalink' => [
                 'symbol' => '#',
                 'insert' => 'after',
-                'title' => 'Link to this section',
+                'title' => __('wiki::wiki.markdown.permalink'),
             ],
             'table_of_contents' => [
                 'position' => 'placeholder',

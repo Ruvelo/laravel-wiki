@@ -23,6 +23,8 @@
 
 A wiki that lives inside your Laravel app: Markdown pages, `[[links]]` between them, and the full history of every change.
 
+Built to [the Ruvelo Five](https://ruvelo.github.io/#five): compact, correct, clear, complete, customisable.
+
 ## Quick start
 
 ```
@@ -126,6 +128,16 @@ To make the whole wiki private, wrap every route in `auth` through the config:
 ```
 
 To make only some pages private, use spaces.
+
+### Who can delete
+
+Deleting a page removes it with its whole history, and can't be undone. By default anyone who may edit a page may delete it. To keep deleting for admins (the `wiki-admin` gate, or an `admin` grant on the page or its space), set:
+
+```php
+'delete_requires_admin' => true, // or WIKI_DELETE_REQUIRES_ADMIN=true
+```
+
+Editors still edit and restore old versions; the Delete button is only shown to those who may use it. This applies to the pages, the JSON API and `Wiki::canDelete($user, $page)`.
 
 ## Spaces and permissions
 
@@ -255,7 +267,7 @@ WIKI_AI_EMBEDDINGS_URL=https://api.voyageai.com/v1
 WIKI_AI_EMBEDDINGS_KEY=pa-...   # defaults to WIKI_AI_KEY
 ```
 
-Then index the existing pages once: `php artisan wiki:embed`. Pages are re-indexed as they are saved. Vectors are stored in `{prefix}chunks` and compared in PHP, which suits wikis of up to a few thousand passages. For your own embedder, implement `Ruvelo\Wiki\Ai\Contracts\Embedder`.
+Then index the existing pages once: `php artisan wiki:embed`. Pages are re-indexed as they are saved: after the response has been sent, so the embeddings API never slows a save down (in commands, straight away). To run it on your queue instead, set `ai.embeddings.queue` to `true` or a queue name (`WIKI_AI_EMBEDDINGS_QUEUE`). Vectors are stored in `{prefix}chunks` and compared in PHP, which suits wikis of up to a few thousand passages. For your own embedder, implement `Ruvelo\Wiki\Ai\Contracts\Embedder`.
 
 **Who can ask.** Signed-in users, on the web, in the API and over MCP. Set `wiki.ai.allow_guests` to `true` to let guests ask too (about public pages only); remember each question costs an API call. Asking is rate-limited by `wiki.ai.middleware` (`throttle:20,1` by default).
 
@@ -385,6 +397,18 @@ php artisan vendor:publish --tag=wiki-views
 
 They land in `resources/views/vendor/wiki`. Every page extends `layout.blade.php`, so swapping that one file for your own layout is enough to put the wiki inside your app's chrome. Each page fills a `content` section and a `title` section. The layout also has a `wiki-head` stack for extra `<head>` tags, and colors are CSS variables (`--wiki-accent` and friends) at the top of the layout.
 
+The inline `<style>` and `<script>` tags carry your [CSP nonce](https://laravel.com/docs/vite#content-security-policy-csp-nonce) when you set one with `Vite::useCspNonce()`, and the pages use no inline event handlers or `style` attributes, so a strict Content Security Policy doesn't block them.
+
+## Translations
+
+Every string the wiki's pages show (menus, buttons, labels, messages) comes from `lang/en/wiki.php`. To translate or reword them, publish the file:
+
+```
+php artisan vendor:publish --tag=wiki-lang
+```
+
+It lands in `lang/vendor/wiki/en/wiki.php`; copy the `en` folder to your locale (`fr`, `de`…) and translate the values. The JSON API, the MCP tools and the console commands answer in English.
+
 ## For developers
 
 ### PHP API
@@ -502,6 +526,7 @@ php artisan vendor:publish --tag=wiki-config
 | `domain` | `null` | Serve the wiki on its own (sub)domain |
 | `middleware` | `['web']` | Applied to every route |
 | `edit_middleware` | `[]` | Extra middleware for create/edit/delete/restore (signing in is always required) |
+| `delete_requires_admin` | `false` (`WIKI_DELETE_REQUIRES_ADMIN`) | Only admins may delete pages; editors still edit and restore |
 | `home` | `home` | Slug shown at the wiki root |
 | `sidebar` | `sidebar` | Slug of the page used as the left menu; `null` for an automatic list |
 | `table_prefix` | `wiki_` | Tables are `{prefix}pages`, `revisions`, `links`, `spaces`, `grants` and `chunks` |
@@ -545,6 +570,7 @@ php artisan vendor:publish --tag=wiki-config
 | `ai.embeddings.api_key` | `null` (`WIKI_AI_EMBEDDINGS_KEY`) | Defaults to `ai.api_key` |
 | `ai.embeddings.model` | `null` (`WIKI_AI_EMBEDDINGS_MODEL`) | Required with embeddings on |
 | `ai.embeddings.base_url` | `https://api.openai.com/v1` (`WIKI_AI_EMBEDDINGS_URL`) | e.g. `https://api.voyageai.com/v1` or `http://localhost:11434/v1` |
+| `ai.embeddings.queue` | `false` (`WIKI_AI_EMBEDDINGS_QUEUE`) | Re-index saved pages on your queue (`true` or a queue name) instead of after the response |
 
 <a id="upgrading"></a>
 
