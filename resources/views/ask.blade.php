@@ -1,23 +1,23 @@
 @extends('wiki::layout')
 
-@section('title', 'Ask the wiki')
+@section('title', __('wiki::wiki.ask.title'))
 
 @section('content')
     <div class="wiki-head">
-        <h1>Ask the wiki</h1>
+        <h1>{{ __('wiki::wiki.ask.title') }}</h1>
     </div>
 
     @unless ($enabled)
-        <p class="wiki-muted">Asking isn’t set up on this wiki yet: it needs an AI provider key (<code>WIKI_AI_KEY</code>). <a href="{{ route('wiki.search') }}">Search the pages</a> instead.</p>
+        <p class="wiki-muted">{!! __('wiki::wiki.ask.not_set_up', ['search' => e(route('wiki.search'))]) !!}</p>
     @else
-        <p class="wiki-muted">Answers come only from the pages you can see, with links to them. Check what matters: AI can get things wrong.</p>
+        <p class="wiki-muted">{{ __('wiki::wiki.ask.intro') }}</p>
 
         <form method="post" action="{{ route('wiki.ask.answer') }}">
             @csrf
-            <label for="wiki-question">Your question</label>
-            <textarea id="wiki-question" name="question" rows="3" maxlength="1000" required style="min-height: 0">{{ old('question', $question) }}</textarea>
+            <label for="wiki-question">{{ __('wiki::wiki.ask.question') }}</label>
+            <textarea id="wiki-question" name="question" rows="3" maxlength="1000" required class="wiki-short">{{ old('question', $question) }}</textarea>
             @error('question') <p class="wiki-error">{{ $message }}</p> @enderror
-            <div class="wiki-row"><button type="submit">Ask</button></div>
+            <div class="wiki-row"><button type="submit">{{ __('wiki::wiki.ask.ask') }}</button></div>
         </form>
 
         @if ($error)
@@ -25,13 +25,13 @@
         @endif
 
         @if ($answer)
-            <section class="wiki-answer" aria-label="Answer">
+            <section class="wiki-answer" aria-label="{{ __('wiki::wiki.ask.answer') }}">
                 <div class="wiki-prose">{!! $answerHtml !!}</div>
             </section>
 
             @if ($answer->citations !== [])
                 <aside class="wiki-backlinks">
-                    <h2>Sources</h2>
+                    <h2>{{ __('wiki::wiki.ask.sources') }}</h2>
                     <ul>
                         @foreach ($answer->citations as $citation)
                             <li><a href="{{ $citation['url'] ?? '#' }}">[{{ $citation['n'] }}] {{ $citation['title'] }}</a></li>
@@ -40,7 +40,7 @@
                 </aside>
             @elseif ($answer->sources !== [])
                 <aside class="wiki-backlinks">
-                    <h2>Pages read</h2>
+                    <h2>{{ __('wiki::wiki.ask.pages_read') }}</h2>
                     <ul>
                         @foreach ($answer->sources as $source)
                             <li><a href="{{ $source['url'] ?? '#' }}">{{ $source['title'] }}</a></li>

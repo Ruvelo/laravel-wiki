@@ -82,6 +82,16 @@ class Access
     }
 
     /**
+     * May the user delete the page? Deleting removes its whole history, so
+     * with `wiki.delete_requires_admin` it takes `admin` on the page (or
+     * its space, or the `wiki-admin` gate); otherwise `edit`, as before.
+     */
+    public function canDelete(?Authenticatable $user, Page $page): bool
+    {
+        return $this->can($user, config('wiki.delete_requires_admin', false) ? Grant::ADMIN : Grant::EDIT, $page);
+    }
+
+    /**
      * Whether the user could edit anything at all: the `wiki-edit` gate, or
      * an edit grant somewhere. Guards the editing routes before the page is
      * checked.

@@ -40,6 +40,11 @@ return [
 
     'edit_middleware' => [],
 
+    // Deleting a page removes it and its whole history. Set to true to let
+    // only admins delete (the `wiki-admin` gate, or an `admin` grant on the
+    // page or its space); editors can still edit and restore.
+    'delete_requires_admin' => (bool) env('WIKI_DELETE_REQUIRES_ADMIN', false),
+
     /*
     |--------------------------------------------------------------------------
     | JSON API
@@ -172,6 +177,10 @@ return [
             'api_key' => env('WIKI_AI_EMBEDDINGS_KEY'),
             'model' => env('WIKI_AI_EMBEDDINGS_MODEL'),
             'base_url' => env('WIKI_AI_EMBEDDINGS_URL', 'https://api.openai.com/v1'),
+            // Re-indexing a saved page calls the embeddings API. It runs
+            // after the response is sent; true (or a queue name) sends it
+            // to your queue instead.
+            'queue' => env('WIKI_AI_EMBEDDINGS_QUEUE', false),
         ],
     ],
 

@@ -6,8 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- `delete_requires_admin` (off by default): deleting a page, which removes its whole history, takes `admin` (the `wiki-admin` gate, or an `admin` grant on the page or its space) instead of `edit`. Applies to the pages and the JSON API; the Delete button only shows to those who may use it. `Wiki::canDelete($user, $page)` and `Access::canDelete()`.
+- `ai.embeddings.queue`: re-index saved pages on your queue (`true` or a queue name), through the new `Ruvelo\Wiki\Ai\IndexPageEmbeddings` job.
+- Translations: every string the pages show is in `lang/en/wiki.php`, publishable with `--tag=wiki-lang`. English output is unchanged.
+- The inline `<style>` and `<script>` tags carry the CSP nonce set with `Vite::useCspNonce()`.
+
+### Changed
+
+- With embeddings on, re-indexing a saved page no longer calls the embeddings API before the response: it runs after the response is sent (in the console, straight away, as before).
+- The delete confirmation and a few `style` attributes moved out of inline attributes into the page's script and styles, so a strict Content Security Policy doesn't block them.
+- CI runs the suite on MySQL 8.4, MariaDB 11 and PostgreSQL 17 as well as SQLite.
+
 ### Fixed
 
+- Search was case-sensitive on PostgreSQL (its `like` is): "cron" didn't find "Cron jobs". It now uses `ilike` there, matching SQLite, MySQL and MariaDB.
 - Ask the wiki failed with anthropic-ai/sdk 1.21 or later, which refuses a `timeout` request option next to a custom transporter. The timeout (`wiki.ai.timeout`) is now set only on the transport, as before.
 
 ## [1.3.0] - 2026-12-03
@@ -81,7 +97,8 @@ First release.
 - Configurable CommonMark extensions and options.
 - Ruvelo house style UI: light and dark, no build step, themable through CSS variables.
 
-[Unreleased]: https://github.com/Ruvelo/laravel-wiki/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/Ruvelo/laravel-wiki/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Ruvelo/laravel-wiki/compare/v1.0.0...v1.1.0

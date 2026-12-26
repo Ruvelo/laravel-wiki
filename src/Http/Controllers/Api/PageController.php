@@ -116,7 +116,8 @@ class PageController extends Controller
      */
     public function destroy(Page $page): Response
     {
-        $this->authorizeWiki('edit', $page);
+        $this->authorizeWiki('view', $page);
+        abort_unless(app(Access::class)->canDelete(auth()->user(), $page), 403);
         $page->delete();
 
         return response()->noContent();

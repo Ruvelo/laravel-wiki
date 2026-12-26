@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · {{ config('wiki.name') }}</title>
-    <style>
+    <style @if (\Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}" @endif>
         /* Ruvelo house style. Override any --wiki-* variable to re-theme. */
         :root {
             --wiki-bg: #ffffff;
@@ -141,6 +141,10 @@
         label { display: block; font-weight: 500; font-size: .85rem; margin: 1.25rem 0 .4rem; }
         .wiki-error { color: var(--wiki-new); font-size: .85rem; margin: .4rem 0 0; }
         .wiki-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1.25rem; }
+        .wiki-row--apart { margin-top: 3rem; }
+        .wiki-grow { flex: 1; min-width: 12rem; }
+        textarea.wiki-short { min-height: 0; }
+        .wiki-diff-stats { font-size: .9rem; font-family: var(--wiki-sans); }
         .wiki-muted { color: var(--wiki-text-3); }
         .wiki-list { list-style: none; padding: 0; margin: 1.5rem 0; border-top: 1px solid var(--wiki-line); }
         .wiki-list li { padding: .8rem 0; border-bottom: 1px solid var(--wiki-line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
@@ -219,27 +223,27 @@
     <header class="wiki-bar">
         <a class="wiki-brand" href="{{ route('wiki.home') }}"><span class="wiki-mark" aria-hidden="true">{{ mb_strtoupper(mb_substr(config('wiki.name'), 0, 1)) }}</span>{{ config('wiki.name') }}</a>
         <form class="wiki-search" action="{{ route('wiki.search') }}" method="get" role="search">
-            <input type="search" name="q" value="{{ request()->routeIs('wiki.search') ? request('q') : '' }}" placeholder="Search pages…" aria-label="Search pages">
+            <input type="search" name="q" value="{{ request()->routeIs('wiki.search') ? request('q') : '' }}" placeholder="{{ __('wiki::wiki.layout.search') }}" aria-label="{{ __('wiki::wiki.layout.search_label') }}">
         </form>
         <nav>
             @if (($spaceList = $spaceMenu())->count() > 1)
                 <details class="wiki-spaces">
-                    <summary>Spaces</summary>
+                    <summary>{{ __('wiki::wiki.layout.spaces') }}</summary>
                     <ul>
                         @foreach ($spaceList as $item)
-                            <li><a href="{{ route('wiki.spaces.show', $item) }}">{{ $item->name }}</a>@if ($item->visibility !== 'public') <small>{{ $item->visibility }}</small>@endif</li>
+                            <li><a href="{{ route('wiki.spaces.show', $item) }}">{{ $item->name }}</a>@if ($item->visibility !== 'public') <small>{{ __('wiki::wiki.visibility.'.$item->visibility) }}</small>@endif</li>
                         @endforeach
-                        <li><a href="{{ route('wiki.spaces.index') }}">All spaces…</a></li>
+                        <li><a href="{{ route('wiki.spaces.index') }}">{{ __('wiki::wiki.layout.all_spaces') }}</a></li>
                     </ul>
                 </details>
             @endif
             @if ($canAsk)
-                <a href="{{ route('wiki.ask') }}">Ask</a>
+                <a href="{{ route('wiki.ask') }}">{{ __('wiki::wiki.layout.ask') }}</a>
             @endif
-            <a href="{{ route('wiki.index') }}">All pages</a>
-            <a href="{{ route('wiki.recent') }}">Recent changes</a>
+            <a href="{{ route('wiki.index') }}">{{ __('wiki::wiki.layout.all_pages') }}</a>
+            <a href="{{ route('wiki.recent') }}">{{ __('wiki::wiki.layout.recent') }}</a>
             @if ($canEdit)
-                <a class="wiki-btn" href="{{ route('wiki.create') }}">New page</a>
+                <a class="wiki-btn" href="{{ route('wiki.create') }}">{{ __('wiki::wiki.layout.new_page') }}</a>
             @endif
         </nav>
     </header>
@@ -248,12 +252,12 @@
         @unless (View::hasSection('wide'))
             <aside class="wiki-sidebar">
                 <details class="wiki-menu" open>
-                    <summary>Menu</summary>
-                    <nav class="wiki-menu-links" aria-label="Wiki">
+                    <summary>{{ __('wiki::wiki.layout.menu') }}</summary>
+                    <nav class="wiki-menu-links" aria-label="{{ __('wiki::wiki.layout.menu_label') }}">
                         {!! $sidebar() !!}
                     </nav>
                     @if ($canEdit && \Ruvelo\Wiki\Support\Navigation::sidebarSlug())
-                        <a class="wiki-menu-edit" href="{{ route('wiki.show', \Ruvelo\Wiki\Support\Navigation::sidebarSlug()) }}">Edit this menu</a>
+                        <a class="wiki-menu-edit" href="{{ route('wiki.show', \Ruvelo\Wiki\Support\Navigation::sidebarSlug()) }}">{{ __('wiki::wiki.layout.edit_menu') }}</a>
                     @endif
                 </details>
             </aside>
@@ -266,17 +270,17 @@
 
             @yield('content')
 
-            <footer class="wiki-foot">Powered by <a href="https://github.com/Ruvelo/laravel-wiki">Laravel Wiki</a> by Ruvelo</footer>
+            <footer class="wiki-foot">{!! __('wiki::wiki.layout.powered_by') !!}</footer>
         </main>
 
         @hasSection('outline')
-            <aside class="wiki-outline" aria-label="On this page">
+            <aside class="wiki-outline" aria-label="{{ __('wiki::wiki.layout.on_this_page') }}">
                 @yield('outline')
             </aside>
         @endif
     </div>
 
-    <script>
+    <script @if (\Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}" @endif>
         // On small screens the menu starts folded so the page comes first.
         if (matchMedia('(max-width: 63.99rem)').matches) document.querySelector('.wiki-menu')?.removeAttribute('open');
     </script>

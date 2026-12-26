@@ -98,12 +98,12 @@ class PageController extends Controller
         try {
             $page = Page::draft($data['title'], $space);
         } catch (InvalidTitle|PageAlreadyExists $e) {
-            throw ValidationException::withMessages(['title' => $e instanceof PageAlreadyExists ? 'A page with this title already exists.' : $e->getMessage()]);
+            throw ValidationException::withMessages(['title' => $e instanceof PageAlreadyExists ? __('wiki::wiki.messages.title_taken') : $e->getMessage()]);
         }
 
         $page->commit($data['title'], $data['body'], $data['summary'] ?? 'Created page', $request->user());
 
-        return redirect()->route('wiki.show', $page)->with('wiki.status', 'Page created.');
+        return redirect()->route('wiki.show', $page)->with('wiki.status', __('wiki::wiki.messages.created'));
     }
 
     public function edit(Request $request, Page $page): Response
@@ -150,7 +150,7 @@ class PageController extends Controller
         }
 
         if ($page->isUnchanged($data['title'], $data['body'])) {
-            return redirect()->route('wiki.show', $page)->with('wiki.status', $moved ? "Moved to {$space->name}." : 'No changes to save.');
+            return redirect()->route('wiki.show', $page)->with('wiki.status', $moved ? __('wiki::wiki.messages.moved', ['space' => $space->name]) : __('wiki::wiki.messages.no_changes'));
         }
 
         try {
@@ -158,19 +158,20 @@ class PageController extends Controller
         } catch (EditConflict) {
             // The form comes back with the editor's text intact.
             throw ValidationException::withMessages([
-                'body' => 'Someone else edited this page while you were working on it. Copy your changes, reload, and apply them again.',
+                'body' => __('wiki::wiki.messages.conflict'),
             ]);
         }
 
-        return redirect()->route('wiki.show', $page)->with('wiki.status', 'Page saved.');
+        return redirect()->route('wiki.show', $page)->with('wiki.status', __('wiki::wiki.messages.saved'));
     }
 
     public function destroy(Page $page): RedirectResponse
     {
-        $this->authorizeWiki('edit', $page);
+        $this->authorizeWiki('view', $page);
+        abort_unless(app(Access::class)->canDelete(auth()->user(), $page), 403);
         $page->delete();
 
-        return redirect()->route('wiki.index')->with('wiki.status', "Deleted “{$page->title}”.");
+        return redirect()->route('wiki.index')->with('wiki.status', __('wiki::wiki.messages.deleted', ['title' => $page->title]));
     }
 
     /**
@@ -201,7 +202,7 @@ class PageController extends Controller
         $space = $slug === '' ? ($page->space ?? Space::default()) : Space::query()->where('slug', $slug)->first();
 
         if ($space === null || ! app(Access::class)->can($request->user(), 'edit', $space)) {
-            throw ValidationException::withMessages(['space' => 'You can’t add pages to that space.']);
+            throw ValidationException::withMessages(['space' => __('wiki::wiki.messages.space_denied')]);
         }
 
         return $space;

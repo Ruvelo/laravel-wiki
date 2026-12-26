@@ -20,6 +20,7 @@ use Ruvelo\Wiki\Ai\Contracts\Embedder;
 use Ruvelo\Wiki\Ai\Contracts\LanguageModel;
 use Ruvelo\Wiki\Ai\EmbeddingIndex;
 use Ruvelo\Wiki\Ai\Embeddings\OpenAiCompatibleEmbedder;
+use Ruvelo\Wiki\Ai\IndexPageEmbeddings;
 use Ruvelo\Wiki\Console\EmbedCommand;
 use Ruvelo\Wiki\Console\ExportCommand;
 use Ruvelo\Wiki\Console\GrantCommand;
@@ -77,6 +78,7 @@ class WikiServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'wiki');
+        $this->loadTranslationsFrom(__DIR__.'/../lang', 'wiki');
 
         View::composer('wiki::*', function ($view): void {
             $view->with('canEdit', app(Access::class)->mayEditSomething(auth()->user()));
@@ -89,10 +91,23 @@ class WikiServiceProvider extends ServiceProvider
 
         $this->defineGates();
 
-        // Keep passages and their embeddings in step with the pages.
+        // Keep passages and their embeddings in step with the pages: on the
+        // queue when `ai.embeddings.queue` says so, else after the response
+        // is sent (in the console, straight away).
         Event::listen(PageSaved::class, function (PageSaved $event): void {
-            if (Wiki::aiEnabled() && config('wiki.ai.embeddings.enabled', false)) {
-                rescue(fn () => app(EmbeddingIndex::class)->index($event->page), report: true);
+            if (! Wiki::aiEnabled() || ! config('wiki.ai.embeddings.enabled', false)) {
+                return;
+            }
+
+            $job = new IndexPageEmbeddings((int) $event->page->getKey());
+            $queue = config('wiki.ai.embeddings.queue', false);
+
+            if ($queue !== false && $queue !== null && $queue !== '') {
+                dispatch($job->onQueue(is_string($queue) ? $queue : null));
+            } elseif ($this->app->runningInConsole()) {
+                $job->handle(app(EmbeddingIndex::class));
+            } else {
+                dispatch($job)->afterResponse();
             }
         });
 
@@ -137,6 +152,10 @@ class WikiServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../resources/views' => resource_path('views/vendor/wiki'),
             ], 'wiki-views');
+
+            $this->publishes([
+                __DIR__.'/../lang' => $this->app->langPath('vendor/wiki'),
+            ], 'wiki-lang');
 
             $this->publishesMigrations([
                 __DIR__.'/../database/migrations' => database_path('migrations'),
