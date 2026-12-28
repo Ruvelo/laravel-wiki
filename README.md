@@ -389,13 +389,37 @@ If your app uses [Laravel Boost](https://laravel.com/docs/boost), `php artisan b
 
 ## Making it look like your app
 
-The views are plain Blade with the styles inlined in one layout. Publish them and edit as you like:
+Two lines in `.env` put the wiki inside your own layout, under your header and above your footer:
 
 ```
-php artisan vendor:publish --tag=wiki-views
+WIKI_LAYOUT=layouts.app
+WIKI_SECTION=content
 ```
 
-They land in `resources/views/vendor/wiki`. Every page extends `layout.blade.php`, so swapping that one file for your own layout is enough to put the wiki inside your app's chrome. Each page fills a `content` section and a `title` section. The layout also has a `wiki-head` stack for extra `<head>` tags, and colors are CSS variables (`--wiki-accent` and friends) at the top of the layout.
+`WIKI_LAYOUT` is your Blade layout and `WIKI_SECTION` the section it prints the page in (`content` by default, even if your pages already use that name). The wiki's styles are printed at the top of the wiki; set `WIKI_HEAD_SECTION=head` to put them in your layout's `<head>` section instead. Page titles go in your layout's `title` section.
+
+Then give it your colours, once, in your own CSS:
+
+```css
+:root {
+    --ruvelo-bg: var(--your-background);
+    --ruvelo-ink: var(--your-text);
+    --ruvelo-line: var(--your-borders);
+    --ruvelo-muted: var(--your-secondary-text);
+    --ruvelo-accent: var(--your-brand);
+    --ruvelo-on-accent: #fff;            /* text on the accent */
+    --ruvelo-font: var(--your-font);
+    --ruvelo-mono: var(--your-code-font);
+    --ruvelo-radius: 10px;
+    --ruvelo-sticky-top: 76px;           /* height of a sticky header, if you have one */
+}
+```
+
+Point them at your own variables and the wiki follows your dark mode, whatever switches it. Every one is optional; the rest of the wiki's shades are worked out from them. The wiki doesn't change your page: its rules only apply inside `.ruvelo-wiki` and carry no extra weight, so any rule of yours wins (`.ruvelo-wiki h1 { … }`).
+
+These settings are shared by every Ruvelo package with pages: `RUVELO_LAYOUT`, `RUVELO_SECTION` and `RUVELO_HEAD_SECTION` work for all of them, and the `WIKI_*` ones override them for the wiki alone. Nothing is copied into your app, so updates keep working.
+
+Without `WIKI_LAYOUT` the wiki is a page of its own in the Ruvelo house style, light or dark with the system. To change it beyond that, publish the views (`php artisan vendor:publish --tag=wiki-views`) and edit them in `resources/views/vendor/wiki`; you then keep them up to date yourself.
 
 The inline `<style>` and `<script>` tags carry your [CSP nonce](https://laravel.com/docs/vite#content-security-policy-csp-nonce) when you set one with `Vite::useCspNonce()`, and the pages use no inline event handlers or `style` attributes, so a strict Content Security Policy doesn't block them.
 

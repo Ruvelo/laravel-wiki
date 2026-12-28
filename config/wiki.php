@@ -19,6 +19,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Your layout
+    |--------------------------------------------------------------------------
+    |
+    | By default the wiki is a page of its own. Name one of your layouts
+    | (e.g. `layouts.app`) and it sits inside that layout's `section`, under
+    | your header and above your footer. Its styles go in `head_section` if
+    | you name one, else at the top of the wiki. It takes your colours from
+    | the --ruvelo-* CSS variables (see the README). The RUVELO_* settings
+    | are shared by every Ruvelo package with pages.
+    |
+    */
+
+    'layout' => [
+        'view' => env('WIKI_LAYOUT', env('RUVELO_LAYOUT')),
+        'section' => env('WIKI_SECTION', env('RUVELO_SECTION', 'content')),
+        'head_section' => env('WIKI_HEAD_SECTION', env('RUVELO_HEAD_SECTION')),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Routing
     |--------------------------------------------------------------------------
     |
