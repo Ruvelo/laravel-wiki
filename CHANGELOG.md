@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The wiki can sit inside your own layout, in your colours, with no views to publish: `WIKI_LAYOUT` and `WIKI_SECTION` (or the shared `RUVELO_LAYOUT` and `RUVELO_SECTION`) name your layout and its section, and the `--ruvelo-*` CSS variables carry your colours, font and radius. Without them nothing changes.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
